@@ -141,6 +141,18 @@ function drawCentre(ctx: CanvasRenderingContext2D, cell: number, texts: CentreTe
     ctx.textBaseline = 'alphabetic';
     for (const line of block.lines) ctx.fillText(line.text, x + line.x, y + line.y);
   };
+  ctx.save();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = Math.max(1, l.cross.dotSize);
+  ctx.lineCap = 'round';
+  ctx.setLineDash([0, Math.max(3, l.cross.dotSpacing)]);
+  ctx.beginPath();
+  for (const s of l.cross.segments) {
+    ctx.moveTo(x + s.x1, y + s.y1);
+    ctx.lineTo(x + s.x2, y + s.y2);
+  }
+  ctx.stroke();
+  ctx.restore();
   drawBlock(l.fold, 400);
   drawIconCanvas(ctx, SCISSORS, x + l.iconX, y + l.iconY, l.iconSize);
   drawBlock(l.cut, 700);

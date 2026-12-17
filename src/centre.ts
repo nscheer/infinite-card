@@ -1,6 +1,7 @@
 /**
- * Layout of the centre area that is cut away: the folding instruction, a scissors
- * icon and the cutting instruction. Shared by the preview and the PDF. All values
+ * Layout of the centre area that is cut away: a dotted cross marking the two half
+ * folds, the folding instruction above the horizontal fold, and the scissors icon
+ * and cutting instruction below it. Shared by the preview and the PDF. All values
  * are relative to the top-left of the (square) area.
  */
 import { wrapText, type MeasureText } from './glue';
@@ -21,7 +22,16 @@ export interface TextBlock {
   lines: { text: string; x: number; y: number }[];
 }
 
+export interface Segment {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
 export interface CentreLayout {
+  /** Dotted cross through the centre; the vertical line pauses where text or the icon is. */
+  cross: { segments: Segment[]; dotSize: number; dotSpacing: number };
   fold: TextBlock;
   iconX: number;
   iconY: number;
@@ -57,21 +67,37 @@ export function centreLayout(
   const foldFont = size * FOLD_FONT_RATIO;
   const cutFont = size * CUT_FONT_RATIO;
   const iconSize = size * ICON_RATIO;
-  const gapBeforeIcon = size * 0.07;
+  const centre = size / 2;
+  // Space between the horizontal fold line and the content above and below it.
+  const gapToFold = size * 0.035;
   const gapAfterIcon = size * 0.03;
+  // Space between the vertical fold line and the content it pauses for.
+  const pad = size * 0.015;
 
   const foldLines = wrapText(texts.fold, size * MAX_WIDTH_RATIO, foldFont, measureRegular).length;
   const cutLines = wrapText(texts.cut, size * MAX_WIDTH_RATIO, cutFont, measureBold).length;
-  const height =
-    foldLines * foldFont * LINE_HEIGHT + gapBeforeIcon + iconSize + gapAfterIcon + cutLines * cutFont * LINE_HEIGHT;
 
-  const top = (size - height) / 2;
-  const iconY = top + foldLines * foldFont * LINE_HEIGHT + gapBeforeIcon;
+  // Folding text ends just above the horizontal fold, the icon starts just below it.
+  const foldTop = centre - gapToFold - foldLines * foldFont * LINE_HEIGHT;
+  const iconY = centre + gapToFold;
+  const cutTop = iconY + iconSize + gapAfterIcon;
+  const cutBottom = cutTop + cutLines * cutFont * LINE_HEIGHT;
+
   return {
-    fold: block(texts.fold, size, foldFont, top, measureRegular),
+    cross: {
+      segments: [
+        { x1: 0, y1: centre, x2: size, y2: centre },
+        { x1: centre, y1: 0, x2: centre, y2: foldTop - pad },
+        { x1: centre, y1: centre - gapToFold + pad, x2: centre, y2: iconY - pad },
+        { x1: centre, y1: cutBottom + pad, x2: centre, y2: size },
+      ],
+      dotSize: size * 0.005,
+      dotSpacing: size * 0.018,
+    },
+    fold: block(texts.fold, size, foldFont, foldTop, measureRegular),
     iconX: (size - iconSize) / 2,
     iconY,
     iconSize,
-    cut: block(texts.cut, size, cutFont, iconY + iconSize + gapAfterIcon, measureBold),
+    cut: block(texts.cut, size, cutFont, cutTop, measureBold),
   };
 }

@@ -1,5 +1,6 @@
 import {
   concatTransformationMatrix,
+  LineCapStyle,
   PDFDocument,
   PDFFont,
   PDFImage,
@@ -139,6 +140,17 @@ function drawCentre(page: PDFPage, fonts: Fonts, texts: CentreTexts): void {
     (s, fontSize) => fonts.regular.widthOfTextAtSize(s, fontSize),
     (s, fontSize) => fonts.bold.widthOfTextAtSize(s, fontSize),
   );
+  // Dotted cross: round caps on zero-length dashes give round dots.
+  for (const s of l.cross.segments) {
+    page.drawLine({
+      start: { x: left + s.x1, y: top - s.y1 },
+      end: { x: left + s.x2, y: top - s.y2 },
+      thickness: l.cross.dotSize,
+      color: hexToRgb(INK),
+      dashArray: [0, l.cross.dotSpacing],
+      lineCap: LineCapStyle.Round,
+    });
+  }
   drawTextBlock(page, fonts.regular, l.fold, left, top);
   const mm = (p: number) => p / PT_PER_MM;
   drawIcon(page, SCISSORS, xMm + mm(l.iconX), topMm + mm(l.iconY), mm(l.iconSize));

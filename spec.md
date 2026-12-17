@@ -58,7 +58,8 @@ When the folded card is turned, the images appear in order: INPUT-1, INPUT-2, IN
 All squares from INPUT-1 are rotated by 180° in the output, because image 1 is seen upside down in the folded card. All other squares are printed upright.
 
 The cells without any elements (B2, B3, C2, C3 on the front and G2, G3, F2, F3 on the back) will be cut away during folding.
-On both sides, this centre area shows one block of instructions: the folding instruction, a scissors emoji, and the cutting instruction:
+On both sides, this centre area shows a dotted cross through the middle of the page, marking the two half folds. It is the only fold guide on the card; the rest of the grid has none.
+The cross is combined with one block of instructions: the folding instruction above the horizontal line, the scissors emoji and the cutting instruction below it (the vertical line pauses for the text):
 
 ```
 First fold the sheet in half, then fold each half in half again – horizontally and vertically.
