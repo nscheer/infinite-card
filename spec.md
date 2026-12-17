@@ -9,6 +9,8 @@ The printout is then folded (not part of the app), such that a square greeting c
 
 The input is four square images that the user can upload. If the provided image is not square, if can be cut to a square using a simple editor.
 
+Images can also be pasted from the clipboard, either with Ctrl+V / ⌘V anywhere on the page (into the card under the mouse pointer, otherwise the first empty card; the card under the pointer is highlighted with a border in its colour) or with a Paste button on each card. Pasted images that are not square open the same crop editor as uploaded files.
+
 ## The Greeting Card
 
 The folding markers for the greeting is a square made out of 4x4 squares - called the grid.
@@ -86,9 +88,9 @@ Each glue cell also shows its step number in the gluing order, next to the glue 
 
 The grid is printed on non-square paper (e.g. A4) and needs to be cut out. The page is the grid (180 mm) plus an 8 mm margin on every side, 196 mm in total.
 
-- Back: corner crop marks show where to cut; the card is cut from the back. They extend the grid edges into the margin and start 1 mm outside the bleed, so no line touches the card.
+- Back: a thin black outline shows where to cut; the card is cut from the back, cutting the line away. The line lies just outside the grid (its inner side is on the grid edge), so cutting it away keeps the whole grid.
   The back is the side that needs an exact cut: its grid edges run through the middle of images 2 and 3 (their inner edges meet there when folded), so any cutting error would show in the centre of those pictures.
-- Front: no cutting guides. Its edge images (1 and 4) touch the grid edge only with their outer border, so a slightly misaligned back just shows a little more or less of that border.
+- Front: no cutting guides. Its edge images (1 and 4) touch the grid edge only with their outer border, so a slightly misaligned back just shows a little more or less of that border. A line on the front would stay visible along the edge if the back is printed slightly off.
 - Bleed: on both sides, image squares on the outer edge of the grid extend 3 mm beyond it. Where the picture continues beyond the square (towards another quarter), the bleed is the real continuation of the picture; beyond the picture's outer border, it is a mirror image of the edge. Glue and blank cells have no bleed.
 
 The PDF has to be put on a two page PDF file such that if printed double sided, the the front and back grid are aligned.
@@ -99,7 +101,7 @@ Printers often place the back side slightly off. To compensate, the centre area 
 
 - The front shows two millimetre scales from -5 to +5 in 0.5 mm steps: a horizontal and a vertical one.
 - The back shows one line per scale, exactly behind its 0 tick.
-- Scales, lines, the crop marks and the corner crosshairs are pure black (greyscale, not RGB), so they print sharply with black toner only.
+- Scales, lines, the cutting outline and the corner crosshairs are pure black (greyscale, not RGB), so they print sharply with black toner only.
 
 All icons, instructions, step numbers and the dotted cross are pure black as well, for the same reason. Only the placeholders for missing images are coloured.
 
@@ -111,7 +113,7 @@ The offset belongs to the printer, so it is saved in the browser and restored on
 
 ## Tech Stack
 The app should run in the browser only, without a backend. All processing has to be done on the client:
-- image upload
+- image upload, by file or by pasting from the clipboard
 - cut image to a square
 - download
 

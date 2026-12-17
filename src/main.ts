@@ -79,10 +79,15 @@ function showError(msg: string | null): void {
 }
 
 async function setSlotFromFile(i: SlotIndex, file: File): Promise<void> {
+  await setSlotFromBlob(i, file, file.name);
+}
+
+/** Load an image (file or clipboard) into a slot; non-square images open the crop dialog. */
+async function setSlotFromBlob(i: SlotIndex, blob: Blob, name: string): Promise<void> {
   showError(null);
   let source: ImageBitmap;
   try {
-    source = await loadImage(file);
+    source = await loadImage(blob);
   } catch {
     showError(t('loadError'));
     return;
@@ -93,7 +98,7 @@ async function setSlotFromFile(i: SlotIndex, file: File): Promise<void> {
     if (!chosen) return;
     crop = chosen;
   }
-  slots[i] = { name: file.name, source, crop, rendered: renderCrop(source, crop) };
+  slots[i] = { name, source, crop, rendered: renderCrop(source, crop) };
   update();
 }
 
@@ -132,10 +137,90 @@ function button(label: string, onClick: () => void, cls = 'secondary'): HTMLButt
   return b;
 }
 
+// --- Clipboard ------------------------------------------------------------------
+
+/** The async clipboard API (Paste buttons) is not available in every browser. */
+const canReadClipboard = typeof navigator.clipboard?.read === 'function';
+
+/** Paste button: read an image from the clipboard into this slot. */
+async function pasteFromClipboard(i: SlotIndex): Promise<void> {
+  showError(null);
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find((t) => t.startsWith('image/'));
+      if (type) {
+        await setSlotFromBlob(i, await item.getType(type), t('pastedName'));
+        return;
+      }
+    }
+    showError(t('pasteNoImage'));
+  } catch {
+    // Permission denied or clipboard unavailable.
+    showError(t('pasteFailed'));
+  }
+}
+
+/** Ctrl+V / Cmd+V: the slot under the mouse pointer, else the first empty slot. */
+function pasteTarget(): SlotIndex | null {
+  const hovered = slotsEl.querySelector<HTMLElement>('.slot:hover');
+  if (hovered) return Number(hovered.dataset.slot) as SlotIndex;
+  const empty = slots.findIndex((s) => !s);
+  return empty >= 0 ? (empty as SlotIndex) : null;
+}
+
+document.addEventListener('paste', (e) => {
+  if (document.querySelector('dialog[open]')) return; // not while cropping
+  const file = [...(e.clipboardData?.items ?? [])]
+    .find((item) => item.kind === 'file' && item.type.startsWith('image/'))
+    ?.getAsFile();
+  // Without an image, leave the paste alone (e.g. text into the offset fields).
+  if (!file) return;
+  e.preventDefault();
+  const target = pasteTarget();
+  if (target === null) {
+    showError(t('pasteAllFull'));
+    return;
+  }
+  void setSlotFromBlob(target, file, t('pastedName'));
+});
+
+const CROP_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const REMOVE_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+
+/** Small round buttons in the corners of a filled card's image: crop and remove. */
+function thumbTools(i: SlotIndex): HTMLElement {
+  const tools = document.createElement('div');
+  tools.className = 'thumb-tools';
+  const tool = (cls: string, label: string, icon: string, onClick: () => void) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `thumb-tool ${cls}`;
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.innerHTML = icon;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation(); // the image itself opens the crop dialog
+      onClick();
+    });
+    return b;
+  };
+  tools.append(
+    tool('crop', t('crop'), CROP_ICON, () => void recrop(i)),
+    tool('remove', t('remove'), REMOVE_ICON, () => {
+      slots[i] = null;
+      update();
+    }),
+  );
+  return tools;
+}
+
 function renderSlotCard(i: SlotIndex): HTMLElement {
   const s = slots[i];
   const card = document.createElement('div');
   card.className = 'slot' + (s ? ' filled' : '');
+  card.dataset.slot = String(i);
   card.style.setProperty('--slot-color', SLOT_COLORS[i]);
   card.draggable = !!s;
 
@@ -154,6 +239,7 @@ function renderSlotCard(i: SlotIndex): HTMLElement {
     thumb.appendChild(c);
     thumb.title = t('crop');
     thumb.addEventListener('click', () => void recrop(i));
+    thumb.appendChild(thumbTools(i));
   } else {
     thumb.innerHTML = `<span class="placeholder"></span>`;
     thumb.querySelector('.placeholder')!.textContent = t('dropHere');
@@ -163,16 +249,9 @@ function renderSlotCard(i: SlotIndex): HTMLElement {
 
   const actions = document.createElement('div');
   actions.className = 'actions';
+  // The same buttons with and without an image, so the card never changes height.
   actions.appendChild(button(s ? t('replace') : t('choose'), () => pickFile(i), s ? 'secondary' : 'primary'));
-  if (s) {
-    actions.appendChild(button(t('crop'), () => void recrop(i)));
-    actions.appendChild(
-      button(t('remove'), () => {
-        slots[i] = null;
-        update();
-      }, 'secondary danger'),
-    );
-  }
+  if (canReadClipboard) actions.appendChild(button(t('paste'), () => void pasteFromClipboard(i)));
   card.appendChild(actions);
 
   // Drag a filled card onto another to swap; drop files to load.

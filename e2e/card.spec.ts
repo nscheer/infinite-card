@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { QUARTERS, sideCells, type Quarter } from '../src/layout';
 import { H_SCALE_X, SCALE_Y, V_SCALE_X } from '../src/alignment';
+import { OUTLINE_MM } from '../src/geometry';
 import { CELL_MM, MARGIN_MM, PAGE_MM } from '../src/pdf';
 
 const PDFJS_DIR = path.resolve('node_modules/pdfjs-dist/build');
@@ -80,7 +81,7 @@ async function samplePdf(page: Page, pdf: Buffer) {
         size: number[];
         cells: { tl: number[]; br: number[] }[][];
         edges: Edge[];
-        cropMark: number;
+        outline: number;
       }[] = [];
       for (let p = 1; p <= doc.numPages; p++) {
         const pg = await doc.getPage(p);
@@ -115,11 +116,17 @@ async function samplePdf(page: Page, pdf: Buffer) {
           edges.push({ row: i, col: 0, side: 'left', rgb: at(margin - out, mid) });
           edges.push({ row: i, col: 3, side: 'right', rgb: at(far + out, mid) });
         }
-        // Darkest pixel where the top-left vertical crop mark would be.
-        const d = ctx.getImageData(Math.round((margin - 0.5) * pxPerMm), Math.round(1 * pxPerMm), Math.round(pxPerMm), Math.round(pxPerMm)).data;
-        let cropMark = Infinity;
-        for (let i = 0; i < d.length; i += 4) cropMark = Math.min(cropMark, Math.max(d[i], d[i + 1], d[i + 2]));
-        pages.push({ size: [pg.view[2], pg.view[3]], cells, edges, cropMark });
+        // Darkest pixel just outside the top edge of the top-right cell (a glue cell on
+        // both sides, so no bleed there): where the cutting outline would be.
+        const d = ctx.getImageData(
+          Math.round((margin + 3.5 * cell - 1) * pxPerMm),
+          Math.round((margin - 1) * pxPerMm),
+          Math.round(2 * pxPerMm),
+          Math.round(1 * pxPerMm),
+        ).data;
+        let outline = Infinity;
+        for (let i = 0; i < d.length; i += 4) outline = Math.min(outline, Math.max(d[i], d[i + 1], d[i + 2]));
+        pages.push({ size: [pg.view[2], pg.view[3]], cells, edges, outline });
       }
       return pages;
     },
@@ -215,10 +222,10 @@ test('uploads, crops, swaps and downloads a correctly laid out PDF', async ({ pa
     }
   });
 
-  // Crop marks on the back only.
+  // Cutting outline on the back only.
   // A hairline at this rendering scale is anti-aliased to grey, but clearly not white.
-  expect(pages[1].cropMark, 'back crop mark').toBeLessThan(180);
-  expect(pages[0].cropMark, 'no crop mark on the front').toBeGreaterThan(245);
+  expect(pages[1].outline, 'back outline').toBeLessThan(180);
+  expect(pages[0].outline, 'no outline on the front').toBeGreaterThan(245);
 
   expect(errors).toEqual([]);
 });
@@ -299,7 +306,7 @@ test('moves only the back page by the saved printer offset', async ({ page }) =>
   const pdf = fs.readFileSync(await (await downloadPromise).path());
 
   // Find marks with a known position: the darkest pixel along a short line.
-  // Front: the top-left crosshair. Back: the top-left crop marks and the two alignment lines.
+  // Front: the top-left crosshair. Back: the cutting outline and the two alignment lines.
   await routePdfjs(page);
   const found = await page.evaluate(
     async ({ b64, pageMm, scans }) => {
@@ -337,12 +344,10 @@ test('moves only the back page by the saved printer offset', async ({ page }) =>
         // Front, top-left crosshair (centre 2.5 mm from both edges): its vertical arm, then its horizontal arm.
         { page: 1, axis: 'x', at: 1, from: 1, to: 4 },
         { page: 1, axis: 'y', at: 1, from: 1, to: 4 },
-        // Back, top-left crop marks. The back crosshair moves with the offset to about
-        // (4.5, 1.5) mm, so the scans keep clear of it.
-        // Vertical crop mark above the corner: scan along x at y = 0.5 mm.
-        { page: 2, axis: 'x', at: 0.5, from: MARGIN_MM - 1, to: MARGIN_MM + 5 },
-        // Horizontal crop mark left of the corner: scan along y at x = 5.5 mm.
-        { page: 2, axis: 'y', at: 5.5, from: MARGIN_MM - 3, to: MARGIN_MM + 3 },
+        // Back outline, left edge: scan along x beside H1 (a glue cell, no bleed).
+        { page: 2, axis: 'x', at: MARGIN_MM + 3.5 * CELL_MM - 1, from: MARGIN_MM - 3, to: MARGIN_MM + 4 },
+        // Back outline, top edge: scan along y above E4 (a glue cell, no bleed).
+        { page: 2, axis: 'y', at: MARGIN_MM + 3.5 * CELL_MM + 2, from: MARGIN_MM - 5, to: MARGIN_MM + 3 },
         // Back, line for the horizontal scale (vertical line): scan along x.
         { page: 2, axis: 'x', at: SCALE_Y - 1.5, from: PAGE_MM - H_SCALE_X - 4, to: PAGE_MM - H_SCALE_X + 4 },
         // Back, line for the vertical scale (horizontal line): scan along y.
@@ -353,8 +358,9 @@ test('moves only the back page by the saved printer offset', async ({ page }) =>
   // Front untouched; back moved 2 mm right (mirrored reading) and 1 mm up.
   expect(found[0]).toBeCloseTo(2.5, 0);
   expect(found[1]).toBeCloseTo(2.5, 0);
-  expect(found[2]).toBeCloseTo(MARGIN_MM + 2, 0);
-  expect(found[3]).toBeCloseTo(MARGIN_MM - 1, 0);
+  // The outline's centre lies half a line width outside the grid edge.
+  expect(found[2]).toBeCloseTo(MARGIN_MM - OUTLINE_MM / 2 + 2, 0);
+  expect(found[3]).toBeCloseTo(MARGIN_MM - OUTLINE_MM / 2 - 1, 0);
   expect(found[4]).toBeCloseTo(PAGE_MM - H_SCALE_X + 2, 0);
   expect(found[5]).toBeCloseTo(SCALE_Y - 1, 0);
 
@@ -418,6 +424,78 @@ test('prints marks, icons, instructions and fold guides in pure black', async ({
     },
   );
   for (const value of darkest) expect(value).toBeLessThan(20);
+});
+
+/** Fire a paste event carrying an image file, as Ctrl+V / Cmd+V would. */
+async function pasteImage(page: Page, png: Buffer): Promise<void> {
+  await page.evaluate((b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const data = new DataTransfer();
+    data.items.add(new File([bytes], 'image.png', { type: 'image/png' }));
+    document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }));
+  }, png.toString('base64'));
+}
+
+test('pastes images with Ctrl+V into the hovered or next empty card', async ({ page }) => {
+  await page.goto('/');
+  await page.mouse.move(0, 0); // not over any card
+  const thumbs = (i: number) => page.locator('.slot').nth(i).locator('.thumb canvas');
+
+  // Square image: goes into the first empty card, no crop dialog.
+  await pasteImage(page, await makeImage(page, 0, 600, 600));
+  await expect(thumbs(0)).toBeVisible();
+  await expect(page.locator('dialog.crop-dialog')).toHaveCount(0);
+  await expect(page.locator('.slot-title').nth(0)).toHaveText('Pasted image');
+
+  // Non-square image: opens the crop dialog first, then fills the next empty card.
+  await pasteImage(page, await makeImage(page, 1, 900, 500));
+  await expect(page.locator('dialog.crop-dialog[open]')).toBeVisible();
+  await page.locator('dialog.crop-dialog [data-act=apply]').click();
+  await expect(thumbs(1)).toBeVisible();
+
+  // Pointing at a card highlights it and pastes into that card, even if earlier cards are empty.
+  await page.locator('.slot').nth(3).hover();
+  await expect(page.locator('.slot').nth(3)).toHaveCSS('border-left-color', 'rgb(194, 90, 124)'); // its colour
+  await expect(page.locator('.slot').nth(2)).not.toHaveCSS('border-left-color', 'rgb(90, 164, 105)');
+  await pasteImage(page, await makeImage(page, 2, 600, 600));
+  await expect(thumbs(3)).toBeVisible();
+  await expect(thumbs(2)).toHaveCount(0);
+});
+
+test('pastes an image with the Paste button of a card', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/');
+  const png = await makeImage(page, 3, 600, 600);
+  await page.evaluate(async (b64) => {
+    const blob = new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'image/png' });
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+  }, png.toString('base64'));
+  await page.locator('.slot').nth(2).getByRole('button', { name: 'Paste' }).click();
+  await expect(page.locator('.slot').nth(2).locator('.thumb canvas')).toBeVisible();
+  await expect(page.locator('.slot-title').nth(2)).toHaveText('Pasted image');
+});
+
+test('keeps the card height when an image is added, with crop and remove on the image', async ({ page }) => {
+  await page.goto('/');
+  const card = page.locator('.slot').nth(0);
+  const before = (await card.boundingBox())!.height;
+  const previewTop = (await page.locator('.previews').boundingBox())!.y;
+
+  await upload(page, 0, 'one.png', await makeImage(page, 0, 600, 600));
+  await expect(card.locator('.thumb canvas')).toBeVisible();
+  expect((await card.boundingBox())!.height).toBe(before);
+  expect((await page.locator('.previews').boundingBox())!.y).toBe(previewTop);
+  await expect(card.locator('.actions button')).toHaveCount(2);
+
+  // Crop button on the image opens the crop dialog.
+  await card.getByRole('button', { name: 'Crop' }).click();
+  await expect(page.locator('dialog.crop-dialog[open]')).toBeVisible();
+  await page.locator('dialog.crop-dialog [data-act=cancel]').click();
+
+  // Remove button on the image empties the card.
+  await card.getByRole('button', { name: 'Remove' }).click();
+  await expect(card.locator('.thumb canvas')).toHaveCount(0);
+  expect((await card.boundingBox())!.height).toBe(before);
 });
 
 test('switches the interface to German', async ({ page }) => {

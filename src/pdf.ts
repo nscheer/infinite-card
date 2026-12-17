@@ -22,14 +22,13 @@ import { GLUE, ICON_SIZE, INK, quarterArrow, SCISSORS, type Icon } from './icons
 import { placeholderFontSize, placeholderLayout, SLOT_COLORS } from './placeholder';
 import { CUT_AREA, isUpsideDown, sideCells, SLOTS, type Quarter, type Side, type SlotIndex } from './layout';
 
-import { BLEED_MM, CELL_MM, CROP_MARK_GAP_MM, GRID_MM, MARGIN_MM, PAGE_MM } from './geometry';
+import { BLEED_MM, CELL_MM, GRID_MM, MARGIN_MM, OUTLINE_MM, PAGE_MM } from './geometry';
 
 export { CELL_MM, GRID_MM, MARGIN_MM, PAGE_MM };
-const CROP_MARK_MM = 0.25;
 
 /**
  * Pure black as a greyscale colour, used for everything that must print sharply:
- * crop marks, crosshairs and alignment marks. Unlike RGB black, printer drivers
+ * cutting outline, crosshairs and alignment marks. Unlike RGB black, printer drivers
  * render it with black toner only, without halftoning or mixing colours.
  */
 const BLACK = grayscale(0);
@@ -205,28 +204,20 @@ interface SideTexts {
 }
 
 /**
- * Crop marks at the grid corners, on the back only: short lines extending the grid
- * edges into the margin. They start outside the bleed, so nothing touches the card.
+ * Black cutting outline around the grid, on the back only. Its inner side lies exactly
+ * on the grid edge, so cutting the line away keeps the whole grid. It is drawn over the
+ * bleed, which continues underneath.
  */
-function drawCropMarks(page: PDFPage): void {
-  const start = BLEED_MM + CROP_MARK_GAP_MM;
-  const thickness = pt(CROP_MARK_MM);
-  const line = (x1: number, y1: number, x2: number, y2: number) =>
-    page.drawLine({
-      start: { x: pt(x1), y: pt(PAGE_MM - y1) },
-      end: { x: pt(x2), y: pt(PAGE_MM - y2) },
-      thickness,
-      color: BLACK,
-    });
-  const edges = [MARGIN_MM, MARGIN_MM + GRID_MM];
-  for (const x of edges) {
-    for (const y of edges) {
-      const out = { x: x === MARGIN_MM ? -1 : 1, y: y === MARGIN_MM ? -1 : 1 };
-      // Vertical mark continues the vertical grid edge, horizontal mark the horizontal one.
-      line(x, y + out.y * start, x, y + out.y * MARGIN_MM);
-      line(x + out.x * start, y, x + out.x * MARGIN_MM, y);
-    }
-  }
+function drawOutline(page: PDFPage): void {
+  const half = OUTLINE_MM / 2;
+  page.drawRectangle({
+    x: pt(MARGIN_MM - half),
+    y: pt(MARGIN_MM - half),
+    width: pt(GRID_MM + OUTLINE_MM),
+    height: pt(GRID_MM + OUTLINE_MM),
+    borderColor: BLACK,
+    borderWidth: pt(OUTLINE_MM),
+  });
 }
 
 /**
@@ -300,11 +291,12 @@ function drawSide(
   drawCentre(page, fonts, texts.centre);
   drawAlignmentMarks(page, side, fonts.regular);
 
-  // Cutting guides only on the back, which is the side the card is cut from: there,
+  // Cutting guide only on the back, which is the side the card is cut from: there,
   // the grid edges run through the middle of images 2 and 3, so the cut must be exact.
   // The front's edge images (1 and 4) only lose or gain a little of their outer border
-  // if the back is printed slightly off, which the bleed covers.
-  if (side === 'back') drawCropMarks(page);
+  // if the back is printed slightly off, which the bleed covers; a line on the front
+  // would stay visible along the edge.
+  if (side === 'back') drawOutline(page);
   drawRegistrationMarks(page);
 }
 
