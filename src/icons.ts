@@ -51,3 +51,15 @@ export function drawIconCanvas(ctx: CanvasRenderingContext2D, icon: Icon, x: num
   }
   ctx.restore();
 }
+
+/** Arrow pointing to the corner of the image a quarter comes from (↖ ↗ ↙ ↘). */
+export function quarterArrow(quarter: 'tl' | 'tr' | 'bl' | 'br', color: string): Icon {
+  // ↖ as a polygon; the other directions are mirror images.
+  const points = [[3, 3], [13, 3], [9.8, 6.2], [21, 17.4], [17.4, 21], [6.2, 9.8], [3, 13]];
+  const fx = quarter === 'tr' || quarter === 'br';
+  const fy = quarter === 'bl' || quarter === 'br';
+  const d = points
+    .map(([x, y], i) => `${i ? 'L' : 'M'}${fx ? ICON_SIZE - x : x} ${fy ? ICON_SIZE - y : y}`)
+    .join(' ') + ' Z';
+  return [{ d, fill: color }];
+}

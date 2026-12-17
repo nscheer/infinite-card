@@ -20,4 +20,9 @@ describe('buildPdf', () => {
       expect(height).toBeCloseTo(width, 6);
     }
   });
+
+  it('builds a PDF without any images', async () => {
+    const doc = await PDFDocument.load(await buildPdf([null, null, null, null]));
+    expect(doc.getPageCount()).toBe(2);
+  });
 });

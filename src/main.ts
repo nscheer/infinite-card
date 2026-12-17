@@ -4,7 +4,8 @@ import { applyStaticStrings, getLang, onLangChange, setLang, t, type Lang } from
 import { centeredCrop, isSquare, loadImage, quartersAsJpeg, renderCrop, type SlotImage } from './images';
 import { SLOTS, type SlotIndex } from './layout';
 import { buildPdf } from './pdf';
-import { renderSide, SLOT_COLORS } from './preview';
+import { SLOT_COLORS } from './placeholder';
+import { renderSide } from './preview';
 
 const SLOT_DRAG_TYPE = 'application/x-infinite-card-slot';
 
@@ -155,22 +156,21 @@ function update(): void {
   slotsEl.replaceChildren(...SLOTS.map(renderSlotCard));
   renderSide(frontCanvas, 'front', slots);
   renderSide(backCanvas, 'back', slots);
-  const complete = slots.every(Boolean);
-  downloadBtn.disabled = !complete || busy;
+  downloadBtn.disabled = busy;
   downloadBtn.textContent = busy ? t('generating') : t('download');
-  statusEl.textContent = complete ? t('ready') : t('missingImages');
+  statusEl.textContent = slots.every(Boolean) ? t('ready') : `${t('ready')} ${t('missingImages')}`;
   document.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.lang === getLang()));
   });
 }
 
 async function download(): Promise<void> {
-  if (busy || !slots.every(Boolean)) return;
+  if (busy) return;
   busy = true;
   showError(null);
   update();
   try {
-    const quarters = await Promise.all(slots.map((s) => quartersAsJpeg(s!.rendered)));
+    const quarters = await Promise.all(slots.map((s) => (s ? quartersAsJpeg(s.rendered) : null)));
     const bytes = await buildPdf(quarters, t('title'));
     const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
     const a = document.createElement('a');

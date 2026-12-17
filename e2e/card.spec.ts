@@ -50,10 +50,15 @@ async function upload(page: Page, slot: number, name: string, buffer: Buffer): P
 }
 
 /** Render both PDF pages with pdf.js and sample one pixel near the top-left of every cell. */
-async function samplePdf(page: Page, pdf: Buffer) {
+/** Serve pdf.js from node_modules under /__pdfjs/ so pages can import it. */
+async function routePdfjs(page: Page): Promise<void> {
   await page.route('**/__pdfjs/*', (route) =>
     route.fulfill({ path: path.join(PDFJS_DIR, path.basename(new URL(route.request().url()).pathname)), contentType: 'text/javascript' }),
   );
+}
+
+async function samplePdf(page: Page, pdf: Buffer) {
+  await routePdfjs(page);
   const pxPerMm = (72 / 25.4) * RENDER_SCALE;
   return page.evaluate(
     async ({ b64, scale, pxPerMm, margin, cell }) => {
@@ -141,6 +146,39 @@ test('uploads, crops, swaps and downloads a correctly laid out PDF', async ({ pa
   });
 
   expect(errors).toEqual([]);
+});
+
+test('downloads a PDF with placeholders for missing images', async ({ page }) => {
+  await page.goto('/');
+  // Only image 2 is supplied; images 1, 3 and 4 become placeholders.
+  await upload(page, 1, 'only.png', await makeImage(page, 1, 800, 800));
+  await expect(page.locator('#download')).toBeEnabled();
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#download').click();
+  const pdf = fs.readFileSync(await (await downloadPromise).path());
+
+  await routePdfjs(page);
+  const texts = await page.evaluate(async (b64) => {
+    const pdfjs = await import(/* @vite-ignore */ `${location.origin}/__pdfjs/pdf.mjs`);
+    pdfjs.GlobalWorkerOptions.workerSrc = `${location.origin}/__pdfjs/pdf.worker.mjs`;
+    const doc = await pdfjs.getDocument({ data: Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)) }).promise;
+    const out: string[] = [];
+    for (let p = 1; p <= doc.numPages; p++) {
+      const content = await (await doc.getPage(p)).getTextContent();
+      out.push(...content.items.map((i: { str?: string }) => (i.str ?? '').trim()).filter(Boolean));
+    }
+    return out.sort();
+  }, pdf.toString('base64'));
+  // Four cells each for images 1, 3 and 4.
+  expect(texts).toEqual(['1', '1', '1', '1', '3', '3', '3', '3', '4', '4', '4', '4']);
+});
+
+test('downloads a PDF without any images', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#download')).toBeEnabled();
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#download').click();
+  expect((await downloadPromise).suggestedFilename()).toBe('infinite-card.pdf');
 });
 
 test('switches the interface to German', async ({ page }) => {

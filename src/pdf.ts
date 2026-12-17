@@ -1,5 +1,6 @@
-import { PDFDocument, PDFImage, PDFPage, rgb, type RGB } from 'pdf-lib';
-import { GLUE, ICON_SIZE, SCISSORS, type Icon } from './icons';
+import { PDFDocument, PDFFont, PDFImage, PDFPage, rgb, StandardFonts, type RGB } from 'pdf-lib';
+import { GLUE, ICON_SIZE, quarterArrow, SCISSORS, type Icon } from './icons';
+import { placeholderFontSize, placeholderLayout, SLOT_COLORS } from './placeholder';
 import { sideCells, SLOTS, type Quarter, type Side, type SlotIndex } from './layout';
 
 export const GRID_MM = 180;
@@ -57,7 +58,26 @@ function drawRegistrationMarks(page: PDFPage): void {
   }
 }
 
-function drawSide(page: PDFPage, side: Side, images: Map<SlotIndex, Record<Quarter, PDFImage>>): void {
+/** Label for a cell whose image is missing, as in the preview: "4 ↗". */
+function drawPlaceholder(page: PDFPage, font: PDFFont, slot: SlotIndex, quarter: Quarter, xMm: number, topMm: number): void {
+  const text = String(slot + 1);
+  const color = SLOT_COLORS[slot];
+  // Work in points so the font metrics apply directly.
+  const cell = pt(CELL_MM);
+  const width = font.widthOfTextAtSize(text, placeholderFontSize(cell));
+  const l = placeholderLayout(cell, width);
+  page.drawText(text, {
+    x: pt(xMm) + l.textX,
+    y: pt(PAGE_MM - topMm) - l.baselineY,
+    size: l.fontSize,
+    font,
+    color: hexToRgb(color),
+  });
+  const mm = (p: number) => p / PT_PER_MM;
+  drawIcon(page, quarterArrow(quarter, color), xMm + mm(l.arrowX), topMm + mm(l.arrowY), mm(l.arrowSize));
+}
+
+function drawSide(page: PDFPage, side: Side, images: Map<SlotIndex, Record<Quarter, PDFImage>>, font: PDFFont): void {
   for (const cell of sideCells(side)) {
     const xMm = MARGIN_MM + cell.col * CELL_MM;
     const topMm = MARGIN_MM + cell.row * CELL_MM;
@@ -71,6 +91,8 @@ function drawSide(page: PDFPage, side: Side, images: Map<SlotIndex, Record<Quart
           width: pt(CELL_MM),
           height: pt(CELL_MM),
         });
+      } else {
+        drawPlaceholder(page, font, c.slot, c.quarter, xMm, topMm);
       }
     } else if (c.kind === 'cut' || c.kind === 'glue') {
       const inset = (CELL_MM - ICON_MM) / 2;
@@ -91,7 +113,7 @@ function drawSide(page: PDFPage, side: Side, images: Map<SlotIndex, Record<Quart
 
 /**
  * Build the two-page PDF: page 1 is the front, page 2 the back.
- * Slots without images are left empty.
+ * Slots without images get a placeholder label in each of their cells.
  */
 export async function buildPdf(slots: readonly (QuarterImages | null)[], title = 'Infinite Card'): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -108,9 +130,10 @@ export async function buildPdf(slots: readonly (QuarterImages | null)[], title =
     images.set(slot, { tl, tr, bl, br });
   }
 
+  const font = await doc.embedFont(StandardFonts.HelveticaBold);
   for (const side of ['front', 'back'] as const) {
     const page = doc.addPage([pt(PAGE_MM), pt(PAGE_MM)]);
-    drawSide(page, side, images);
+    drawSide(page, side, images, font);
   }
   return doc.save();
 }

@@ -1,14 +1,12 @@
-import { GLUE, SCISSORS, drawIconCanvas } from './icons';
+import { GLUE, SCISSORS, drawIconCanvas, quarterArrow } from './icons';
 import type { SlotImage } from './images';
 import { quarterRect, sideCells, type Side } from './layout';
 import { CELL_MM, ICON_MM } from './pdf';
-
-export const SLOT_COLORS = ['#e8a33d', '#4a90c2', '#5aa469', '#c25a7c'];
-const QUARTER_ARROWS = { tl: '↖', tr: '↗', bl: '↙', br: '↘' } as const;
+import { placeholderFontSize, placeholderLayout, SLOT_COLORS } from './placeholder';
 
 /**
  * Draw one side of the card into a canvas. Unlike the PDF, the preview also shows
- * faint cell borders and labels, and tinted placeholders for missing images.
+ * faint cell borders and labels, and tints the placeholders of missing images.
  */
 export function renderSide(canvas: HTMLCanvasElement, side: Side, slots: readonly (SlotImage | null)[]): void {
   const cssSize = canvas.clientWidth || 360;
@@ -34,13 +32,17 @@ export function renderSide(canvas: HTMLCanvasElement, side: Side, slots: readonl
         const r = quarterRect(content.quarter, img.rendered.width);
         ctx.drawImage(img.rendered, r.x, r.y, r.size, r.size, x, y, cell, cell);
       } else {
-        ctx.fillStyle = SLOT_COLORS[content.slot] + '33';
+        const color = SLOT_COLORS[content.slot];
+        ctx.fillStyle = color + '33';
         ctx.fillRect(x, y, cell, cell);
-        ctx.fillStyle = SLOT_COLORS[content.slot];
-        ctx.font = `600 ${Math.round(cell * 0.26)}px system-ui, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(`${content.slot + 1} ${QUARTER_ARROWS[content.quarter]}`, x + cell / 2, y + cell / 2);
+        const text = String(content.slot + 1);
+        ctx.font = `600 ${placeholderFontSize(cell)}px system-ui, sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        const l = placeholderLayout(cell, ctx.measureText(text).width);
+        ctx.fillStyle = color;
+        ctx.fillText(text, x + l.textX, y + l.baselineY);
+        drawIconCanvas(ctx, quarterArrow(content.quarter, color), x + l.arrowX, y + l.arrowY, l.arrowSize);
       }
     } else if (content.kind === 'cut' || content.kind === 'glue') {
       const size = (cell * ICON_MM) / CELL_MM;
