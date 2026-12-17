@@ -31,10 +31,10 @@ describe('layout', () => {
   });
 
   it('gives glue cells a fold direction and turns E4 and H1 upside down', () => {
-    expect(cellContent('A4')).toEqual({ kind: 'glue', fold: 'down', upsideDown: false });
-    expect(cellContent('D1')).toEqual({ kind: 'glue', fold: 'up', upsideDown: false });
-    expect(cellContent('E4')).toEqual({ kind: 'glue', fold: 'right', upsideDown: true });
-    expect(cellContent('H1')).toEqual({ kind: 'glue', fold: 'left', upsideDown: true });
+    expect(cellContent('A4')).toEqual({ kind: 'glue', step: 1, fold: 'down', upsideDown: false });
+    expect(cellContent('D1')).toEqual({ kind: 'glue', step: 2, fold: 'up', upsideDown: false });
+    expect(cellContent('H1')).toEqual({ kind: 'glue', step: 3, fold: 'left', upsideDown: true });
+    expect(cellContent('E4')).toEqual({ kind: 'glue', step: 4, fold: 'right', upsideDown: true });
   });
 
   it('places image quarters as seen in the folded card', () => {

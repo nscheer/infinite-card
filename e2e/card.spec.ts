@@ -176,17 +176,28 @@ test('downloads a PDF with placeholders for missing images', async ({ page }) =>
     const pdfjs = await import(/* @vite-ignore */ `${location.origin}/__pdfjs/pdf.mjs`);
     pdfjs.GlobalWorkerOptions.workerSrc = `${location.origin}/__pdfjs/pdf.worker.mjs`;
     const doc = await pdfjs.getDocument({ data: Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)) }).promise;
-    const out: string[] = [];
+    const out: { str: string; height: number }[] = [];
     for (let p = 1; p <= doc.numPages; p++) {
       const content = await (await doc.getPage(p)).getTextContent();
-      out.push(...content.items.map((i: { str?: string }) => (i.str ?? '').trim()).filter(Boolean));
+      for (const i of content.items as { str?: string; height?: number }[]) {
+        const str = (i.str ?? '').trim();
+        if (str) out.push({ str, height: i.height ?? 0 });
+      }
     }
     return out;
   }, pdf.toString('base64'));
+  // Placeholder numbers are large, gluing step numbers small.
+  const digits = (large: boolean) =>
+    texts
+      .filter((t) => /^\d$/.test(t.str) && t.height > 20 === large)
+      .map((t) => t.str)
+      .sort();
   // Four cells each for images 1, 3 and 4.
-  expect(texts.filter((s) => /^\d$/.test(s)).sort()).toEqual(['1', '1', '1', '1', '3', '3', '3', '3', '4', '4', '4', '4']);
+  expect(digits(true)).toEqual(['1', '1', '1', '1', '3', '3', '3', '3', '4', '4', '4', '4']);
+  // One step number per glue cell.
+  expect(digits(false)).toEqual(['1', '2', '3', '4']);
   // Folding instructions in the glue cells (wrapped over several lines).
-  const allText = texts.join(' ');
+  const allText = texts.map((t) => t.str).join(' ');
   for (const fold of ['down', 'up', 'right', 'left']) {
     expect(allText).toContain(`Add glue and fold ${fold}`);
   }

@@ -72,6 +72,8 @@ H1: Add glue and fold left
 
 The glue emoji and the instruction in E4 and H1 are rotated by 180°, so they face upwards after the first two folds.
 
+Each glue cell also shows its step number in the gluing order, next to the glue emoji: A4 is 1, D1 is 2, H1 is 3 and E4 is 4.
+
 The whole grid should have a thin black outline, as it is printed on a non-square paper (e.g. A4) and needs to be cut.
 
 The PDF has to be put on a two page PDF file such that if printed double sided, the the front and back grid are aligned.

@@ -89,23 +89,35 @@ function drawPlaceholder(page: PDFPage, font: PDFFont, slot: SlotIndex, quarter:
   drawIcon(page, quarterArrow(quarter, color), xMm + mm(l.arrowX), topMm + mm(l.arrowY), mm(l.arrowSize));
 }
 
-/** Glue icon with the folding instruction below it. */
-function drawGlue(page: PDFPage, font: PDFFont, text: string, xMm: number, topMm: number): void {
+interface Fonts {
+  bold: PDFFont;
+  regular: PDFFont;
+}
+
+/** Step number and glue icon with the folding instruction below them. */
+function drawGlue(page: PDFPage, fonts: Fonts, step: number, text: string, xMm: number, topMm: number): void {
+  const font = fonts.regular;
   const cell = pt(CELL_MM);
   const left = pt(xMm);
   const top = pt(PAGE_MM - topMm);
   const l = glueLayout(cell, text, (s, size) => font.widthOfTextAtSize(s, size));
+
+  const b = l.badge;
+  const stepText = String(step);
+  page.drawCircle({ x: left + b.cx, y: top - b.cy, size: b.radius, color: hexToRgb(INK) });
+  page.drawText(stepText, {
+    x: left + b.cx - fonts.bold.widthOfTextAtSize(stepText, b.fontSize) / 2,
+    y: top - b.baselineY,
+    size: b.fontSize,
+    font: fonts.bold,
+    color: rgb(1, 1, 1),
+  });
 
   const mm = (p: number) => p / PT_PER_MM;
   drawIcon(page, GLUE, xMm + mm(l.iconX), topMm + mm(l.iconY), mm(l.iconSize));
   for (const line of l.lines) {
     page.drawText(line.text, { x: left + line.x, y: top - line.y, size: l.fontSize, font, color: hexToRgb(INK) });
   }
-}
-
-interface Fonts {
-  bold: PDFFont;
-  regular: PDFFont;
 }
 
 function drawSide(
@@ -142,7 +154,7 @@ function drawSide(
       const inset = (CELL_MM - ICON_MM) / 2;
       drawIcon(page, SCISSORS, xMm + inset, topMm + inset, ICON_MM);
     } else if (c.kind === 'glue') {
-      drawGlue(page, fonts.regular, glueTexts[c.fold], xMm, topMm);
+      drawGlue(page, fonts, c.step, glueTexts[c.fold], xMm, topMm);
     }
     if (upsideDown) page.pushOperators(popGraphicsState());
   }

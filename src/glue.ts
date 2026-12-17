@@ -1,5 +1,6 @@
 /**
- * Layout of a glue cell: the glue icon with the folding instruction below it.
+ * Layout of a glue cell: the step number in a circle next to the glue icon,
+ * with the folding instruction below them.
  * Shared by the preview and the PDF so both look the same. All values are relative
  * to the cell (origin top-left, unrotated); upside-down cells are rotated by the caller.
  */
@@ -15,6 +16,8 @@ export const GLUE_TEXTS_EN: GlueTexts = {
 };
 
 export interface GlueLayout {
+  /** Circle with the step number, left of the icon. */
+  badge: { cx: number; cy: number; radius: number; fontSize: number; baselineY: number };
   iconX: number;
   iconY: number;
   iconSize: number;
@@ -29,6 +32,9 @@ export type MeasureText = (text: string, fontSize: number) => number;
 const ICON_RATIO = 0.27;
 const FONT_RATIO = 0.075;
 const MAX_WIDTH_RATIO = 0.86;
+const BADGE_RATIO = 0.17;
+/** Approximate height of digits relative to the font size. */
+const DIGIT_HEIGHT = 0.72;
 
 /** Greedy word wrap to the given width. */
 export function wrapText(text: string, maxWidth: number, fontSize: number, measure: MeasureText): string[] {
@@ -56,8 +62,22 @@ export function glueLayout(cell: number, text: string, measure: MeasureText): Gl
 
   const top = (cell - (iconSize + gap + wrapped.length * lineHeight)) / 2;
   const textTop = top + iconSize + gap;
+
+  // Badge and icon side by side, centred together.
+  const badgeSize = cell * BADGE_RATIO;
+  const badgeGap = cell * 0.03;
+  const rowLeft = (cell - (badgeSize + badgeGap + iconSize)) / 2;
+  const badgeFont = badgeSize * 0.62;
+  const cy = top + iconSize / 2;
   return {
-    iconX: (cell - iconSize) / 2,
+    badge: {
+      cx: rowLeft + badgeSize / 2,
+      cy,
+      radius: badgeSize / 2,
+      fontSize: badgeFont,
+      baselineY: cy + (badgeFont * DIGIT_HEIGHT) / 2,
+    },
+    iconX: rowLeft + badgeSize + badgeGap,
     iconY: top,
     iconSize,
     fontSize,

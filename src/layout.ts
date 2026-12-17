@@ -17,7 +17,7 @@ export const QUARTERS: readonly Quarter[] = ['tl', 'tr', 'bl', 'br'];
 export type CellContent =
   | { kind: 'image'; slot: SlotIndex; quarter: Quarter; upsideDown: boolean }
   | { kind: 'cut' }
-  | { kind: 'glue'; fold: FoldDirection; upsideDown: boolean }
+  | ({ kind: 'glue' } & GlueCell)
   | { kind: 'blank' };
 
 export interface Cell {
@@ -54,6 +54,8 @@ export const IMAGE_UPSIDE_DOWN: Record<SlotIndex, boolean> = { 0: true, 1: false
 export const CUT_CELLS: readonly string[] = ['B2', 'B3', 'C2', 'C3', 'F2', 'F3', 'G2', 'G3'];
 
 export interface GlueCell {
+  /** Position in the gluing order, printed in the cell (1 = first). */
+  step: number;
   /** Direction of the fold that follows, as printed in the cell's instruction. */
   fold: FoldDirection;
   /**
@@ -63,12 +65,12 @@ export interface GlueCell {
   upsideDown: boolean;
 }
 
-/** Cells that receive glue while folding, in folding order. */
+/** Cells that receive glue while folding, in gluing order. */
 export const GLUE_CELLS: Readonly<Record<string, GlueCell>> = {
-  A4: { fold: 'down', upsideDown: false },
-  D1: { fold: 'up', upsideDown: false },
-  E4: { fold: 'right', upsideDown: true },
-  H1: { fold: 'left', upsideDown: true },
+  A4: { step: 1, fold: 'down', upsideDown: false },
+  D1: { step: 2, fold: 'up', upsideDown: false },
+  H1: { step: 3, fold: 'left', upsideDown: true },
+  E4: { step: 4, fold: 'right', upsideDown: true },
 };
 
 export function parseLabel(label: string): { side: Side; row: number; col: number } {

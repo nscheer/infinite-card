@@ -66,6 +66,16 @@ export function renderSide(
         ctx.font = font(size);
         return ctx.measureText(s).width;
       });
+      const b = l.badge;
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.arc(x + b.cx, y + b.cy, b.radius, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = `700 ${b.fontSize}px Helvetica, Arial, system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(String(content.step), x + b.cx, y + b.baselineY);
       drawIconCanvas(ctx, GLUE, x + l.iconX, y + l.iconY, l.iconSize);
       ctx.font = font(l.fontSize);
       ctx.fillStyle = INK;
