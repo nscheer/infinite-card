@@ -21,6 +21,11 @@ describe('buildPdf', () => {
     }
   });
 
+  it('builds a PDF with a back offset', async () => {
+    const doc = await PDFDocument.load(await buildPdf([null, null, null, null], { backOffset: { h: 2, v: -1.5 } }));
+    expect(doc.getPageCount()).toBe(2);
+  });
+
   it('builds a PDF without any images', async () => {
     const doc = await PDFDocument.load(await buildPdf([null, null, null, null]));
     expect(doc.getPageCount()).toBe(2);

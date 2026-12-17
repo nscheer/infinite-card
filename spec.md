@@ -86,6 +86,18 @@ The whole grid should have a thin black outline, as it is printed on a non-squar
 
 The PDF has to be put on a two page PDF file such that if printed double sided, the the front and back grid are aligned.
 
+## Printer alignment
+
+Printers often place the back side slightly off. To compensate, the centre area (which is cut away) carries alignment marks:
+
+- The front shows two millimetre scales from -5 to +5 in 0.5 mm steps: a horizontal and a vertical one.
+- The back shows one line per scale, exactly behind its 0 tick.
+
+Holding the printed sheet against the light, the user reads on the front where the back lines cross the scales (horizontal: positive means right of 0; vertical: positive means below 0) and enters both values in mm in the app.
+The whole back page (grid, marks and crosshairs) is then moved to cancel the offset; the front page is never moved.
+A later test print shows only the remaining error, which the user adds to the current values. Values are limited to ±5 mm, the width of the page margin.
+The offset belongs to the printer, so it is saved in the browser and restored on the next visit; a reset button sets it back to 0.
+
 
 ## Tech Stack
 The app should run in the browser only, without a backend. All processing has to be done on the client:

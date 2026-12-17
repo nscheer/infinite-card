@@ -42,6 +42,21 @@
         <h2 data-i18n="downloadHeading"></h2>
         <button type="button" id="download" class="primary large" disabled></button>
         <p id="download-status" class="hint"></p>
+        <details id="alignment" class="alignment">
+          <summary data-i18n="alignHeading"></summary>
+          <p class="hint" data-i18n="alignHint"></p>
+          <div class="align-fields">
+            <label>
+              <span data-i18n="alignH"></span>
+              <input type="number" id="offset-h" min="-5" max="5" step="0.5" value="0" /> mm
+            </label>
+            <label>
+              <span data-i18n="alignV"></span>
+              <input type="number" id="offset-v" min="-5" max="5" step="0.5" value="0" /> mm
+            </label>
+            <button type="button" id="offset-reset" class="secondary" data-i18n="alignReset"></button>
+          </div>
+        </details>
         <p id="error" class="error" role="alert" hidden></p>
       </section>
     </main>

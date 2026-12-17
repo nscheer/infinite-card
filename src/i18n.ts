@@ -34,6 +34,12 @@ const STRINGS = {
     glueLeft: 'Add glue and fold left',
     centreFold: 'First fold the sheet in half, then fold each half in half again – horizontally and vertically.\nCrease every fold in both directions.',
     centreCut: 'Then cut out this square.',
+    alignHeading: 'Printer alignment for double-sided printing',
+    alignHint:
+      'If front and back don’t line up: download the PDF (images are optional), print it double-sided and hold the sheet against the light. On the front, read where the two lines from the back cross the scales in the centre square, and enter those values here. Print again: the lines should now be at 0. If they are still off, add the new reading to the current value. The values are saved in this browser.',
+    alignH: 'Horizontal scale',
+    alignV: 'Vertical scale',
+    alignReset: 'Reset',
   },
   de: {
     title: 'Unendliche Grußkarte',
@@ -68,6 +74,12 @@ const STRINGS = {
     glueLeft: 'Kleber auftragen und nach links falten',
     centreFold: 'Falte das Blatt zuerst in der Mitte und dann jede Hälfte noch einmal – waagerecht und senkrecht.\nKnicke jeden Falz in beide Richtungen.',
     centreCut: 'Schneide dann dieses Quadrat aus.',
+    alignHeading: 'Druckerausrichtung für beidseitigen Druck',
+    alignHint:
+      'Wenn Vorder- und Rückseite nicht übereinanderliegen: PDF herunterladen (Bilder sind optional), beidseitig drucken und das Blatt gegen das Licht halten. Lies auf der Vorderseite ab, wo die beiden Linien der Rückseite die Skalen im mittleren Quadrat kreuzen, und trage die Werte hier ein. Erneut drucken: Die Linien sollten jetzt auf 0 liegen. Liegen sie noch daneben, addiere die neue Ablesung zum aktuellen Wert. Die Werte werden in diesem Browser gespeichert.',
+    alignH: 'Waagerechte Skala',
+    alignV: 'Senkrechte Skala',
+    alignReset: 'Zurücksetzen',
   },
 } satisfies Record<Lang, Record<string, string>>;
 

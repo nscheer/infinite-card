@@ -193,13 +193,17 @@ test('downloads a PDF with placeholders for missing images', async ({ page }) =>
   // Placeholder numbers are large, gluing step numbers small.
   const digits = (large: boolean) =>
     texts
-      .filter((t) => /^\d$/.test(t.str) && t.height > 20 === large)
+      .filter((t) => /^[1-9]$/.test(t.str) && t.height > 20 === large)
       .map((t) => t.str)
       .sort();
   // Four cells each for images 1, 3 and 4.
   expect(digits(true)).toEqual(['1', '1', '1', '1', '3', '3', '3', '3', '4', '4', '4', '4']);
   // One step number per glue cell.
   expect(digits(false)).toEqual(['1', '2', '3', '4']);
+  // Labels of the two alignment scales on the front.
+  expect(texts.filter((t) => ['-5', '0', '+5'].includes(t.str)).map((t) => t.str).sort()).toEqual(
+    ['+5', '+5', '-5', '-5', '0', '0'],
+  );
   // Folding instructions in the glue cells (wrapped over several lines).
   const allText = texts.map((t) => t.str).join(' ');
   for (const fold of ['down', 'up', 'right', 'left']) {
@@ -217,6 +221,72 @@ test('downloads a PDF without any images', async ({ page }) => {
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#download').click();
   expect((await downloadPromise).suggestedFilename()).toBe('infinite-card.pdf');
+});
+
+test('moves only the back page by the saved printer offset', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#alignment summary').click();
+  await page.locator('#offset-h').fill('2');
+  await page.locator('#offset-h').press('Tab');
+  await page.locator('#offset-v').fill('1');
+  await page.locator('#offset-v').press('Tab');
+
+  // The offset is remembered across visits.
+  await page.reload();
+  await expect(page.locator('#offset-h')).toHaveValue('2');
+  await expect(page.locator('#offset-v')).toHaveValue('1');
+  await expect(page.locator('#alignment')).toHaveAttribute('open', '');
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#download').click();
+  const pdf = fs.readFileSync(await (await downloadPromise).path());
+
+  // Find the grid outline: the darkest pixel along a row (left edge) and a column (top edge).
+  await routePdfjs(page);
+  const edges = await page.evaluate(
+    async ({ b64, pageMm }) => {
+      const pdfjs = await import(/* @vite-ignore */ `${location.origin}/__pdfjs/pdf.mjs`);
+      pdfjs.GlobalWorkerOptions.workerSrc = `${location.origin}/__pdfjs/pdf.worker.mjs`;
+      const doc = await pdfjs.getDocument({ data: Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)) }).promise;
+      const result: { left: number; top: number }[] = [];
+      for (let p = 1; p <= doc.numPages; p++) {
+        const pg = await doc.getPage(p);
+        const vp = pg.getViewport({ scale: 3 });
+        const c = document.createElement('canvas');
+        c.width = vp.width;
+        c.height = vp.height;
+        const ctx = c.getContext('2d')!;
+        await pg.render({ canvas: c, canvasContext: ctx, viewport: vp }).promise;
+        const pxPerMm = c.width / pageMm;
+        // Position (mm) of the darkest pixel between 1.5 and 10 mm from the page edge,
+        // along the horizontal or vertical centre line of the page.
+        const darkest = (axis: 'x' | 'y') => {
+          let best = { value: Infinity, mm: 0 };
+          for (let mm = 1.5; mm <= 10; mm += 0.05) {
+            const [x, y] = axis === 'x' ? [mm, pageMm / 2] : [pageMm / 2, mm];
+            const d = ctx.getImageData(Math.round(x * pxPerMm), Math.round(y * pxPerMm), 1, 1).data;
+            const value = d[0] + d[1] + d[2];
+            if (value < best.value) best = { value, mm };
+          }
+          return best.mm;
+        };
+        result.push({ left: darkest('x'), top: darkest('y') });
+      }
+      return result;
+    },
+    { b64: pdf.toString('base64'), pageMm: PAGE_MM },
+  );
+  // Front untouched; back moved 2 mm right (mirrored reading) and 1 mm up.
+  expect(edges[0].left).toBeCloseTo(MARGIN_MM, 0);
+  expect(edges[0].top).toBeCloseTo(MARGIN_MM, 0);
+  expect(edges[1].left).toBeCloseTo(MARGIN_MM + 2, 0);
+  expect(edges[1].top).toBeCloseTo(MARGIN_MM - 1, 0);
+
+  // Reset sets the offset back to 0 and forgets it.
+  await page.locator('#offset-reset').click();
+  await expect(page.locator('#offset-h')).toHaveValue('0');
+  await page.reload();
+  await expect(page.locator('#offset-v')).toHaveValue('0');
 });
 
 test('switches the interface to German', async ({ page }) => {

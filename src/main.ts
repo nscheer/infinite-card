@@ -1,4 +1,5 @@
 import './style.css';
+import { clampOffset, NO_OFFSET, type BackOffset } from './alignment';
 import { openCropDialog } from './cropper';
 import type { CentreTexts } from './centre';
 import type { GlueTexts } from './glue';
@@ -21,6 +22,42 @@ const backCanvas = $<HTMLCanvasElement>('#preview-back');
 const downloadBtn = $<HTMLButtonElement>('#download');
 const statusEl = $('#download-status');
 const errorEl = $('#error');
+const offsetH = $<HTMLInputElement>('#offset-h');
+const offsetV = $<HTMLInputElement>('#offset-v');
+
+// The printer offset belongs to the user's printer, so it is kept between visits.
+const OFFSET_KEY = 'infinite-card.backOffset';
+
+function loadOffset(): BackOffset {
+  try {
+    const raw = localStorage.getItem(OFFSET_KEY);
+    return raw ? clampOffset(JSON.parse(raw)) : NO_OFFSET;
+  } catch {
+    return NO_OFFSET;
+  }
+}
+
+function saveOffset(o: BackOffset): void {
+  try {
+    if (o.h === 0 && o.v === 0) localStorage.removeItem(OFFSET_KEY);
+    else localStorage.setItem(OFFSET_KEY, JSON.stringify(o));
+  } catch {
+    // Storage unavailable (e.g. private mode): the offset still applies until reload.
+  }
+}
+
+let backOffset = loadOffset();
+
+function showOffset(): void {
+  offsetH.value = String(backOffset.h);
+  offsetV.value = String(backOffset.v);
+}
+
+function setOffset(o: BackOffset): void {
+  backOffset = clampOffset(o);
+  saveOffset(backOffset);
+  showOffset();
+}
 
 function glueTexts(): GlueTexts {
   return { down: t('glueDown'), up: t('glueUp'), right: t('glueRight'), left: t('glueLeft') };
@@ -186,7 +223,12 @@ async function download(): Promise<void> {
   update();
   try {
     const quarters = await Promise.all(slots.map((s) => (s ? quartersAsJpeg(s.rendered) : null)));
-    const bytes = await buildPdf(quarters, { title: t('title'), glueTexts: glueTexts(), centreTexts: centreTexts() });
+    const bytes = await buildPdf(quarters, {
+      title: t('title'),
+      glueTexts: glueTexts(),
+      centreTexts: centreTexts(),
+      backOffset,
+    });
     const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
     const a = document.createElement('a');
     a.href = url;
@@ -203,6 +245,12 @@ async function download(): Promise<void> {
 }
 
 downloadBtn.addEventListener('click', () => void download());
+const readOffset = () => setOffset({ h: offsetH.valueAsNumber, v: offsetV.valueAsNumber });
+offsetH.addEventListener('change', readOffset);
+offsetV.addEventListener('change', readOffset);
+$('#offset-reset').addEventListener('click', () => setOffset(NO_OFFSET));
+showOffset();
+if (backOffset.h !== 0 || backOffset.v !== 0) $<HTMLDetailsElement>('#alignment').open = true;
 document.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((b) =>
   b.addEventListener('click', () => setLang(b.dataset.lang as Lang)),
 );

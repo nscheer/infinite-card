@@ -221,6 +221,39 @@ footer {
   margin-top: 24px;
 }
 
+/* Printer alignment */
+.alignment {
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.alignment summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.alignment .hint {
+  margin: 8px 0 12px;
+  max-width: 760px;
+}
+.align-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+}
+.align-fields label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.align-fields input {
+  width: 5.5em;
+  font: inherit;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
 /* Crop dialog */
 .crop-dialog {
   border: none;

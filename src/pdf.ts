@@ -10,16 +10,16 @@ import {
   StandardFonts,
   type RGB,
 } from 'pdf-lib';
+import { alignmentMarks, backShift, NO_OFFSET, type BackOffset } from './alignment';
 import { CENTRE_TEXTS_EN, centreLayout, type CentreTexts, type TextBlock } from './centre';
 import { GLUE_TEXTS_EN, glueLayout, type GlueTexts } from './glue';
 import { GLUE, ICON_SIZE, INK, quarterArrow, SCISSORS, type Icon } from './icons';
 import { placeholderFontSize, placeholderLayout, SLOT_COLORS } from './placeholder';
 import { CUT_AREA, isUpsideDown, sideCells, SLOTS, type Quarter, type Side, type SlotIndex } from './layout';
 
-export const GRID_MM = 180;
-export const MARGIN_MM = 5;
-export const PAGE_MM = GRID_MM + 2 * MARGIN_MM;
-export const CELL_MM = GRID_MM / 4;
+import { CELL_MM, GRID_MM, MARGIN_MM, PAGE_MM } from './geometry';
+
+export { CELL_MM, GRID_MM, MARGIN_MM, PAGE_MM };
 const OUTLINE_MM = 0.25;
 
 const PT_PER_MM = 72 / 25.4;
@@ -145,6 +145,26 @@ function drawCentre(page: PDFPage, fonts: Fonts, texts: CentreTexts): void {
   drawTextBlock(page, fonts.bold, l.cut, left, top);
 }
 
+/** Duplex alignment scales (front) or lines (back) in the centre area. */
+function drawAlignmentMarks(page: PDFPage, side: Side, font: PDFFont): void {
+  const color = hexToRgb(INK);
+  for (const m of alignmentMarks(side)) {
+    if (m.kind === 'line') {
+      page.drawLine({
+        start: { x: pt(m.x1), y: pt(PAGE_MM - m.y1) },
+        end: { x: pt(m.x2), y: pt(PAGE_MM - m.y2) },
+        thickness: pt(m.width),
+        color,
+      });
+    } else {
+      const size = pt(m.size);
+      const width = font.widthOfTextAtSize(m.text, size);
+      const x = pt(m.x) - (m.align === 'center' ? width / 2 : 0);
+      page.drawText(m.text, { x, y: pt(PAGE_MM - m.y), size, font, color });
+    }
+  }
+}
+
 interface SideTexts {
   glue: GlueTexts;
   centre: CentreTexts;
@@ -186,6 +206,7 @@ function drawSide(
     if (upsideDown) page.pushOperators(popGraphicsState());
   }
   drawCentre(page, fonts, texts.centre);
+  drawAlignmentMarks(page, side, fonts.regular);
 
   page.drawRectangle({
     x: pt(MARGIN_MM),
@@ -208,10 +229,17 @@ export interface PdfOptions {
   glueTexts?: GlueTexts;
   /** Folding and cutting instructions printed in the centre area. */
   centreTexts?: CentreTexts;
+  /** Printer offset read on the alignment scales; the back page is moved to cancel it. */
+  backOffset?: BackOffset;
 }
 
 export async function buildPdf(slots: readonly (QuarterImages | null)[], options: PdfOptions = {}): Promise<Uint8Array> {
-  const { title = 'Infinite Card', glueTexts = GLUE_TEXTS_EN, centreTexts = CENTRE_TEXTS_EN } = options;
+  const {
+    title = 'Infinite Card',
+    glueTexts = GLUE_TEXTS_EN,
+    centreTexts = CENTRE_TEXTS_EN,
+    backOffset = NO_OFFSET,
+  } = options;
   const doc = await PDFDocument.create();
   doc.setTitle(title);
   doc.setCreator('Infinite Card');
@@ -232,7 +260,13 @@ export async function buildPdf(slots: readonly (QuarterImages | null)[], options
   };
   for (const side of ['front', 'back'] as const) {
     const page = doc.addPage([pt(PAGE_MM), pt(PAGE_MM)]);
+    if (side === 'back') {
+      // Move everything on the back page; PDF y points up, the shift's y points down.
+      const { dx, dy } = backShift(backOffset);
+      page.pushOperators(pushGraphicsState(), concatTransformationMatrix(1, 0, 0, 1, pt(dx), -pt(dy)));
+    }
     drawSide(page, side, images, fonts, { glue: glueTexts, centre: centreTexts });
+    if (side === 'back') page.pushOperators(popGraphicsState());
   }
   return doc.save();
 }

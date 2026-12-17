@@ -1,7 +1,9 @@
+import { alignmentMarks } from './alignment';
 import { centreLayout, type CentreTexts, type TextBlock } from './centre';
 import { glueLayout, type GlueTexts } from './glue';
 import { GLUE, INK, SCISSORS, drawIconCanvas, quarterArrow } from './icons';
 import type { SlotImage } from './images';
+import { GRID_MM, MARGIN_MM } from './geometry';
 import { CUT_AREA, isUpsideDown, quarterRect, sideCells, type Side } from './layout';
 import { placeholderFontSize, placeholderLayout, SLOT_COLORS } from './placeholder';
 
@@ -100,6 +102,7 @@ export function renderSide(
   ctx.fillStyle = '#fff';
   ctx.fillRect(CUT_AREA.col * cell, CUT_AREA.row * cell, CUT_AREA.size * cell, CUT_AREA.size * cell);
   drawCentre(ctx, cell, texts.centre);
+  drawAlignmentMarks(ctx, side, cssSize);
 
   ctx.font = `500 ${Math.max(9, Math.round(cell * 0.11))}px system-ui, sans-serif`;
   ctx.textAlign = 'left';
@@ -141,4 +144,26 @@ function drawCentre(ctx: CanvasRenderingContext2D, cell: number, texts: CentreTe
   drawBlock(l.fold, 400);
   drawIconCanvas(ctx, SCISSORS, x + l.iconX, y + l.iconY, l.iconSize);
   drawBlock(l.cut, 700);
+}
+
+/** Duplex alignment scales (front) or lines (back), as in the PDF but without the printer offset. */
+function drawAlignmentMarks(ctx: CanvasRenderingContext2D, side: Side, cssSize: number): void {
+  const scale = cssSize / GRID_MM;
+  const px = (mm: number) => (mm - MARGIN_MM) * scale;
+  ctx.strokeStyle = INK;
+  ctx.fillStyle = INK;
+  for (const m of alignmentMarks(side)) {
+    if (m.kind === 'line') {
+      ctx.lineWidth = Math.max(0.5, m.width * scale);
+      ctx.beginPath();
+      ctx.moveTo(px(m.x1), px(m.y1));
+      ctx.lineTo(px(m.x2), px(m.y2));
+      ctx.stroke();
+    } else {
+      ctx.font = fontSpec(400, m.size * scale);
+      ctx.textAlign = m.align;
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(m.text, px(m.x), px(m.y));
+    }
+  }
 }
