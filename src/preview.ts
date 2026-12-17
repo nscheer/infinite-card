@@ -1,8 +1,8 @@
+import { centreLayout, type CentreTexts, type TextBlock } from './centre';
 import { glueLayout, type GlueTexts } from './glue';
 import { GLUE, INK, SCISSORS, drawIconCanvas, quarterArrow } from './icons';
 import type { SlotImage } from './images';
-import { isUpsideDown, quarterRect, sideCells, type Side } from './layout';
-import { CELL_MM, ICON_MM } from './pdf';
+import { CUT_AREA, isUpsideDown, quarterRect, sideCells, type Side } from './layout';
 import { placeholderFontSize, placeholderLayout, SLOT_COLORS } from './placeholder';
 
 /**
@@ -13,7 +13,7 @@ export function renderSide(
   canvas: HTMLCanvasElement,
   side: Side,
   slots: readonly (SlotImage | null)[],
-  glueTexts: GlueTexts,
+  texts: { glue: GlueTexts; centre: CentreTexts },
 ): void {
   const cssSize = canvas.clientWidth || 360;
   const dpr = window.devicePixelRatio || 1;
@@ -57,12 +57,9 @@ export function renderSide(
         ctx.fillText(text, x + l.textX, y + l.baselineY);
         drawIconCanvas(ctx, quarterArrow(content.quarter, color), x + l.arrowX, y + l.arrowY, l.arrowSize);
       }
-    } else if (content.kind === 'cut') {
-      const size = (cell * ICON_MM) / CELL_MM;
-      drawIconCanvas(ctx, SCISSORS, x + (cell - size) / 2, y + (cell - size) / 2, size);
     } else if (content.kind === 'glue') {
       const font = (size: number) => `400 ${size}px Helvetica, Arial, system-ui, sans-serif`;
-      const l = glueLayout(cell, glueTexts[content.fold], (s, size) => {
+      const l = glueLayout(cell, texts.glue[content.fold], (s, size) => {
         ctx.font = font(size);
         return ctx.measureText(s).width;
       });
@@ -86,7 +83,8 @@ export function renderSide(
     ctx.restore();
   }
 
-  // Faint cell grid and labels (preview only).
+  // Faint cell grid and labels (preview only), except inside the cut area,
+  // which holds the centre instructions as one block.
   ctx.strokeStyle = 'rgba(0,0,0,0.15)';
   ctx.lineWidth = 1;
   ctx.setLineDash([3, 3]);
@@ -99,11 +97,15 @@ export function renderSide(
   }
   ctx.stroke();
   ctx.setLineDash([]);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(CUT_AREA.col * cell, CUT_AREA.row * cell, CUT_AREA.size * cell, CUT_AREA.size * cell);
+  drawCentre(ctx, cell, texts.centre);
 
   ctx.font = `500 ${Math.max(9, Math.round(cell * 0.11))}px system-ui, sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   for (const c of sideCells(side)) {
+    if (c.content.kind === 'cut') continue;
     const x = c.col * cell + 4;
     const y = c.row * cell + 3;
     const w = ctx.measureText(c.label).width;
@@ -116,4 +118,27 @@ export function renderSide(
   ctx.strokeStyle = '#000';
   ctx.lineWidth = 1.5;
   ctx.strokeRect(0.75, 0.75, cssSize - 1.5, cssSize - 1.5);
+}
+
+const fontSpec = (weight: number, size: number) => `${weight} ${size}px Helvetica, Arial, system-ui, sans-serif`;
+
+/** Folding instruction, scissors and cutting instruction in the centre area that is cut away. */
+function drawCentre(ctx: CanvasRenderingContext2D, cell: number, texts: CentreTexts): void {
+  const x = CUT_AREA.col * cell;
+  const y = CUT_AREA.row * cell;
+  const measure = (weight: number) => (s: string, size: number) => {
+    ctx.font = fontSpec(weight, size);
+    return ctx.measureText(s).width;
+  };
+  const l = centreLayout(CUT_AREA.size * cell, texts, measure(400), measure(700));
+  const drawBlock = (block: TextBlock, weight: number) => {
+    ctx.font = fontSpec(weight, block.fontSize);
+    ctx.fillStyle = INK;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    for (const line of block.lines) ctx.fillText(line.text, x + line.x, y + line.y);
+  };
+  drawBlock(l.fold, 400);
+  drawIconCanvas(ctx, SCISSORS, x + l.iconX, y + l.iconY, l.iconSize);
+  drawBlock(l.cut, 700);
 }

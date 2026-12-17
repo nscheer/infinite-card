@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backOf, cellContent, IMAGE_PLACEMENT, parseLabel, quarterRect, sideCells, SLOTS } from './layout';
+import { backOf, cellContent, CUT_AREA, IMAGE_PLACEMENT, parseLabel, quarterRect, sideCells, SLOTS } from './layout';
 
 describe('layout', () => {
   it('mirrors front and back horizontally', () => {
@@ -48,6 +48,17 @@ describe('layout', () => {
     for (const slot of SLOTS) {
       for (const label of IMAGE_PLACEMENT[slot]) {
         expect(cellContent(label)).toMatchObject({ kind: 'image', slot, upsideDown: slot === 0 });
+      }
+    }
+  });
+
+  it('has exactly the cut cells inside the cut area on both sides', () => {
+    for (const side of ['front', 'back'] as const) {
+      for (const c of sideCells(side)) {
+        const inside =
+          c.row >= CUT_AREA.row && c.row < CUT_AREA.row + CUT_AREA.size &&
+          c.col >= CUT_AREA.col && c.col < CUT_AREA.col + CUT_AREA.size;
+        expect(c.content.kind === 'cut', c.label).toBe(inside);
       }
     }
   });

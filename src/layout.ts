@@ -53,6 +53,12 @@ export const IMAGE_UPSIDE_DOWN: Record<SlotIndex, boolean> = { 0: true, 1: false
 /** Cells that are cut away while folding. */
 export const CUT_CELLS: readonly string[] = ['B2', 'B3', 'C2', 'C3', 'F2', 'F3', 'G2', 'G3'];
 
+/**
+ * The cut cells form one square area in the middle of each side, in grid units.
+ * It carries the folding and cutting instructions as one block.
+ */
+export const CUT_AREA = { row: 1, col: 1, size: 2 } as const;
+
 export interface GlueCell {
   /** Position in the gluing order, printed in the cell (1 = first). */
   step: number;

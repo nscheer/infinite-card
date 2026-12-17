@@ -10,16 +10,16 @@ import {
   StandardFonts,
   type RGB,
 } from 'pdf-lib';
+import { CENTRE_TEXTS_EN, centreLayout, type CentreTexts, type TextBlock } from './centre';
 import { GLUE_TEXTS_EN, glueLayout, type GlueTexts } from './glue';
 import { GLUE, ICON_SIZE, INK, quarterArrow, SCISSORS, type Icon } from './icons';
 import { placeholderFontSize, placeholderLayout, SLOT_COLORS } from './placeholder';
-import { isUpsideDown, sideCells, SLOTS, type Quarter, type Side, type SlotIndex } from './layout';
+import { CUT_AREA, isUpsideDown, sideCells, SLOTS, type Quarter, type Side, type SlotIndex } from './layout';
 
 export const GRID_MM = 180;
 export const MARGIN_MM = 5;
 export const PAGE_MM = GRID_MM + 2 * MARGIN_MM;
 export const CELL_MM = GRID_MM / 4;
-export const ICON_MM = 14;
 const OUTLINE_MM = 0.25;
 
 const PT_PER_MM = 72 / 25.4;
@@ -120,12 +120,42 @@ function drawGlue(page: PDFPage, fonts: Fonts, step: number, text: string, xMm: 
   }
 }
 
+function drawTextBlock(page: PDFPage, font: PDFFont, block: TextBlock, left: number, top: number): void {
+  for (const line of block.lines) {
+    page.drawText(line.text, { x: left + line.x, y: top - line.y, size: block.fontSize, font, color: hexToRgb(INK) });
+  }
+}
+
+/** Folding instruction, scissors and cutting instruction in the centre area that is cut away. */
+function drawCentre(page: PDFPage, fonts: Fonts, texts: CentreTexts): void {
+  const xMm = MARGIN_MM + CUT_AREA.col * CELL_MM;
+  const topMm = MARGIN_MM + CUT_AREA.row * CELL_MM;
+  const size = pt(CUT_AREA.size * CELL_MM);
+  const left = pt(xMm);
+  const top = pt(PAGE_MM - topMm);
+  const l = centreLayout(
+    size,
+    texts,
+    (s, fontSize) => fonts.regular.widthOfTextAtSize(s, fontSize),
+    (s, fontSize) => fonts.bold.widthOfTextAtSize(s, fontSize),
+  );
+  drawTextBlock(page, fonts.regular, l.fold, left, top);
+  const mm = (p: number) => p / PT_PER_MM;
+  drawIcon(page, SCISSORS, xMm + mm(l.iconX), topMm + mm(l.iconY), mm(l.iconSize));
+  drawTextBlock(page, fonts.bold, l.cut, left, top);
+}
+
+interface SideTexts {
+  glue: GlueTexts;
+  centre: CentreTexts;
+}
+
 function drawSide(
   page: PDFPage,
   side: Side,
   images: Map<SlotIndex, Record<Quarter, PDFImage>>,
   fonts: Fonts,
-  glueTexts: GlueTexts,
+  texts: SideTexts,
 ): void {
   for (const cell of sideCells(side)) {
     const xMm = MARGIN_MM + cell.col * CELL_MM;
@@ -150,14 +180,12 @@ function drawSide(
       } else {
         drawPlaceholder(page, fonts.bold, c.slot, c.quarter, xMm, topMm);
       }
-    } else if (c.kind === 'cut') {
-      const inset = (CELL_MM - ICON_MM) / 2;
-      drawIcon(page, SCISSORS, xMm + inset, topMm + inset, ICON_MM);
     } else if (c.kind === 'glue') {
-      drawGlue(page, fonts, c.step, glueTexts[c.fold], xMm, topMm);
+      drawGlue(page, fonts, c.step, texts.glue[c.fold], xMm, topMm);
     }
     if (upsideDown) page.pushOperators(popGraphicsState());
   }
+  drawCentre(page, fonts, texts.centre);
 
   page.drawRectangle({
     x: pt(MARGIN_MM),
@@ -178,10 +206,12 @@ export interface PdfOptions {
   title?: string;
   /** Folding instructions printed in the glue cells, in the user's language. */
   glueTexts?: GlueTexts;
+  /** Folding and cutting instructions printed in the centre area. */
+  centreTexts?: CentreTexts;
 }
 
 export async function buildPdf(slots: readonly (QuarterImages | null)[], options: PdfOptions = {}): Promise<Uint8Array> {
-  const { title = 'Infinite Card', glueTexts = GLUE_TEXTS_EN } = options;
+  const { title = 'Infinite Card', glueTexts = GLUE_TEXTS_EN, centreTexts = CENTRE_TEXTS_EN } = options;
   const doc = await PDFDocument.create();
   doc.setTitle(title);
   doc.setCreator('Infinite Card');
@@ -202,7 +232,7 @@ export async function buildPdf(slots: readonly (QuarterImages | null)[], options
   };
   for (const side of ['front', 'back'] as const) {
     const page = doc.addPage([pt(PAGE_MM), pt(PAGE_MM)]);
-    drawSide(page, side, images, fonts, glueTexts);
+    drawSide(page, side, images, fonts, { glue: glueTexts, centre: centreTexts });
   }
   return doc.save();
 }

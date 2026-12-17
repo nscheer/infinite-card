@@ -57,7 +57,14 @@ Each table shows the image's quarters as they appear in the image (top-left, top
 When the folded card is turned, the images appear in order: INPUT-1, INPUT-2, INPUT-3, INPUT-4.
 All squares from INPUT-1 are rotated by 180° in the output, because image 1 is seen upside down in the folded card. All other squares are printed upright.
 
-The cells without any elements (B2, B3, C2, C3 on the front and G2, G3, F2, F3 on the back) will be cut away during folding, just place a scissors emoji there.  
+The cells without any elements (B2, B3, C2, C3 on the front and G2, G3, F2, F3 on the back) will be cut away during folding.
+On both sides, this centre area shows one block of instructions: the folding instruction, a scissors emoji, and the cutting instruction:
+
+```
+First fold the sheet in half, then fold each half in half again – horizontally and vertically.
+Then cut out this square.
+```
+
 When folding, the user needs to put glue on A4 and D1, then fold the top row down and the bottom row up, halfing the square.  
 Then E4 and H1 will receive glue as well - then folding the left column to the middle and the right column to the middle, so it is a square again.  
 The cells that receive glue should get a glue emoji.

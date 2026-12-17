@@ -153,6 +153,10 @@ test('uploads, crops, swaps and downloads a correctly laid out PDF', async ({ pa
         const nearest = allColors.reduce((best, cand) => (dist(cand.rgb, actual) < dist(best.rgb, actual) ? cand : best));
         expect({ cell: cell.label, img: nearest.img, q: nearest.q }).toEqual({ cell: cell.label, ...expected });
         expect(dist(nearest.rgb, actual), `${cell.label} colour`).toBeLessThan(30);
+      } else if (c.kind === 'cut') {
+        // The centre instructions span the cut area; only its outer corners stay white.
+        const outer = cell.row === 1 && cell.col === 1 ? tl : cell.row === 2 && cell.col === 2 ? br : null;
+        if (outer) expect(Math.min(...outer), `${cell.label} outer corner should be white`).toBeGreaterThan(245);
       } else {
         expect(Math.min(...tl, ...br), `${cell.label} should be white`).toBeGreaterThan(245);
       }
@@ -201,6 +205,9 @@ test('downloads a PDF with placeholders for missing images', async ({ page }) =>
   for (const fold of ['down', 'up', 'right', 'left']) {
     expect(allText).toContain(`Add glue and fold ${fold}`);
   }
+  // Centre instructions, once per side.
+  expect(allText.split('Then cut out this square.')).toHaveLength(3);
+  expect(allText.split('First fold the sheet in half').length).toBe(3);
 });
 
 test('downloads a PDF without any images', async ({ page }) => {
