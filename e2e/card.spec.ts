@@ -75,7 +75,13 @@ async function samplePdf(page: Page, pdf: Buffer) {
       pdfjs.GlobalWorkerOptions.workerSrc = `${location.origin}/__pdfjs/pdf.worker.mjs`;
       const data = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
       const doc = await pdfjs.getDocument({ data }).promise;
-      const pages: { size: number[]; cells: { tl: number[]; br: number[] }[][] }[] = [];
+      type Edge = { row: number; col: number; side: 'top' | 'bottom' | 'left' | 'right'; rgb: number[] };
+      const pages: {
+        size: number[];
+        cells: { tl: number[]; br: number[] }[][];
+        edges: Edge[];
+        cropMark: number;
+      }[] = [];
       for (let p = 1; p <= doc.numPages; p++) {
         const pg = await doc.getPage(p);
         const vp = pg.getViewport({ scale });
@@ -96,7 +102,24 @@ async function samplePdf(page: Page, pdf: Buffer) {
             cells[row].push({ tl: sample(row, col, 0.1), br: sample(row, col, 0.9) });
           }
         }
-        pages.push({ size: [pg.view[2], pg.view[3]], cells });
+        // Just outside the middle of every outer cell edge: bleed (image) or white.
+        const at = (xMm: number, yMm: number) =>
+          [...ctx.getImageData(Math.round(xMm * pxPerMm), Math.round(yMm * pxPerMm), 1, 1).data.slice(0, 3)];
+        const out = 1.5;
+        const far = margin + 4 * cell;
+        const edges: Edge[] = [];
+        for (let i = 0; i < 4; i++) {
+          const mid = margin + (i + 0.5) * cell;
+          edges.push({ row: 0, col: i, side: 'top', rgb: at(mid, margin - out) });
+          edges.push({ row: 3, col: i, side: 'bottom', rgb: at(mid, far + out) });
+          edges.push({ row: i, col: 0, side: 'left', rgb: at(margin - out, mid) });
+          edges.push({ row: i, col: 3, side: 'right', rgb: at(far + out, mid) });
+        }
+        // Darkest pixel where the top-left vertical crop mark would be.
+        const d = ctx.getImageData(Math.round((margin - 0.5) * pxPerMm), Math.round(1 * pxPerMm), Math.round(pxPerMm), Math.round(pxPerMm)).data;
+        let cropMark = Infinity;
+        for (let i = 0; i < d.length; i += 4) cropMark = Math.min(cropMark, Math.max(d[i], d[i + 1], d[i + 2]));
+        pages.push({ size: [pg.view[2], pg.view[3]], cells, edges, cropMark });
       }
       return pages;
     },
@@ -105,6 +128,16 @@ async function samplePdf(page: Page, pdf: Buffer) {
 }
 
 const dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+type EdgeSide = 'top' | 'bottom' | 'left' | 'right';
+const OPPOSITE: Record<EdgeSide, EdgeSide> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
+/** The quarter on the other side of a quarter's edge, if the picture continues there. */
+const NEIGHBOUR: Record<Quarter, Partial<Record<EdgeSide, Quarter>>> = {
+  tl: { right: 'tr', bottom: 'bl' },
+  tr: { left: 'tl', bottom: 'br' },
+  bl: { right: 'br', top: 'tl' },
+  br: { left: 'bl', top: 'tr' },
+};
 
 test('uploads, crops, swaps and downloads a correctly laid out PDF', async ({ page }) => {
   const errors: string[] = [];
@@ -163,6 +196,29 @@ test('uploads, crops, swaps and downloads a correctly laid out PDF', async ({ pa
       }
     }
   });
+
+  // Bleed: outside an image cell on the outer edge, the picture continues: with the
+  // neighbouring quarter where the picture goes on, mirrored at its outer border.
+  // Outside other cells, white.
+  (['front', 'back'] as const).forEach((side, pageIdx) => {
+    const cells = sideCells(side);
+    for (const e of pages[pageIdx].edges) {
+      const cell = cells.find((c) => c.row === e.row && c.col === e.col)!;
+      const c = cell.content;
+      if (c.kind === 'image') {
+        const quarterSide = c.upsideDown ? OPPOSITE[e.side] : e.side;
+        const q = NEIGHBOUR[c.quarter][quarterSide] ?? c.quarter;
+        expect(dist(colorOf(imageInSlot[c.slot], q), e.rgb), `${cell.label} ${e.side} bleed`).toBeLessThan(30);
+      } else {
+        expect(Math.min(...e.rgb), `${cell.label} has no bleed`).toBeGreaterThan(245);
+      }
+    }
+  });
+
+  // Crop marks on the back only.
+  // A hairline at this rendering scale is anti-aliased to grey, but clearly not white.
+  expect(pages[1].cropMark, 'back crop mark').toBeLessThan(180);
+  expect(pages[0].cropMark, 'no crop mark on the front').toBeGreaterThan(245);
 
   expect(errors).toEqual([]);
 });
@@ -242,14 +298,15 @@ test('moves only the back page by the saved printer offset', async ({ page }) =>
   await page.locator('#download').click();
   const pdf = fs.readFileSync(await (await downloadPromise).path());
 
-  // Find the grid outline: the darkest pixel along a row (left edge) and a column (top edge).
+  // Find marks with a known position: the darkest pixel along a short line.
+  // Front: the top-left crosshair. Back: the top-left crop marks and the two alignment lines.
   await routePdfjs(page);
-  const edges = await page.evaluate(
-    async ({ b64, pageMm }) => {
+  const found = await page.evaluate(
+    async ({ b64, pageMm, scans }) => {
       const pdfjs = await import(/* @vite-ignore */ `${location.origin}/__pdfjs/pdf.mjs`);
       pdfjs.GlobalWorkerOptions.workerSrc = `${location.origin}/__pdfjs/pdf.worker.mjs`;
       const doc = await pdfjs.getDocument({ data: Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)) }).promise;
-      const result: { left: number; top: number }[] = [];
+      const canvases: CanvasRenderingContext2D[] = [];
       for (let p = 1; p <= doc.numPages; p++) {
         const pg = await doc.getPage(p);
         const vp = pg.getViewport({ scale: 3 });
@@ -258,30 +315,48 @@ test('moves only the back page by the saved printer offset', async ({ page }) =>
         c.height = vp.height;
         const ctx = c.getContext('2d')!;
         await pg.render({ canvas: c, canvasContext: ctx, viewport: vp }).promise;
-        const pxPerMm = c.width / pageMm;
-        // Position (mm) of the darkest pixel between 1.5 and 10 mm from the page edge,
-        // along the horizontal or vertical centre line of the page.
-        const darkest = (axis: 'x' | 'y') => {
-          let best = { value: Infinity, mm: 0 };
-          for (let mm = 1.5; mm <= 10; mm += 0.05) {
-            const [x, y] = axis === 'x' ? [mm, pageMm / 2] : [pageMm / 2, mm];
-            const d = ctx.getImageData(Math.round(x * pxPerMm), Math.round(y * pxPerMm), 1, 1).data;
-            const value = d[0] + d[1] + d[2];
-            if (value < best.value) best = { value, mm };
-          }
-          return best.mm;
-        };
-        result.push({ left: darkest('x'), top: darkest('y') });
+        canvases.push(ctx);
       }
-      return result;
+      return scans.map((s) => {
+        const ctx = canvases[s.page - 1];
+        const k = ctx.canvas.width / pageMm;
+        let best = { value: Infinity, mm: 0 };
+        for (let mm = s.from; mm <= s.to; mm += 0.05) {
+          const [x, y] = s.axis === 'x' ? [mm, s.at] : [s.at, mm];
+          const d = ctx.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data;
+          const value = d[0] + d[1] + d[2];
+          if (value < best.value) best = { value, mm };
+        }
+        return best.mm;
+      });
     },
-    { b64: pdf.toString('base64'), pageMm: PAGE_MM },
+    {
+      b64: pdf.toString('base64'),
+      pageMm: PAGE_MM,
+      scans: [
+        // Front, top-left crosshair (centre 2.5 mm from both edges): its vertical arm, then its horizontal arm.
+        { page: 1, axis: 'x', at: 1, from: 1, to: 4 },
+        { page: 1, axis: 'y', at: 1, from: 1, to: 4 },
+        // Back, top-left crop marks. The back crosshair moves with the offset to about
+        // (4.5, 1.5) mm, so the scans keep clear of it.
+        // Vertical crop mark above the corner: scan along x at y = 0.5 mm.
+        { page: 2, axis: 'x', at: 0.5, from: MARGIN_MM - 1, to: MARGIN_MM + 5 },
+        // Horizontal crop mark left of the corner: scan along y at x = 5.5 mm.
+        { page: 2, axis: 'y', at: 5.5, from: MARGIN_MM - 3, to: MARGIN_MM + 3 },
+        // Back, line for the horizontal scale (vertical line): scan along x.
+        { page: 2, axis: 'x', at: SCALE_Y - 1.5, from: PAGE_MM - H_SCALE_X - 4, to: PAGE_MM - H_SCALE_X + 4 },
+        // Back, line for the vertical scale (horizontal line): scan along y.
+        { page: 2, axis: 'y', at: PAGE_MM - V_SCALE_X + 1, from: SCALE_Y - 4, to: SCALE_Y + 4 },
+      ] as { page: number; axis: 'x' | 'y'; at: number; from: number; to: number }[],
+    },
   );
   // Front untouched; back moved 2 mm right (mirrored reading) and 1 mm up.
-  expect(edges[0].left).toBeCloseTo(MARGIN_MM, 0);
-  expect(edges[0].top).toBeCloseTo(MARGIN_MM, 0);
-  expect(edges[1].left).toBeCloseTo(MARGIN_MM + 2, 0);
-  expect(edges[1].top).toBeCloseTo(MARGIN_MM - 1, 0);
+  expect(found[0]).toBeCloseTo(2.5, 0);
+  expect(found[1]).toBeCloseTo(2.5, 0);
+  expect(found[2]).toBeCloseTo(MARGIN_MM + 2, 0);
+  expect(found[3]).toBeCloseTo(MARGIN_MM - 1, 0);
+  expect(found[4]).toBeCloseTo(PAGE_MM - H_SCALE_X + 2, 0);
+  expect(found[5]).toBeCloseTo(SCALE_Y - 1, 0);
 
   // Reset sets the offset back to 0 and forgets it.
   await page.locator('#offset-reset').click();

@@ -1,5 +1,7 @@
 import {
+  clip,
   concatTransformationMatrix,
+  endPath,
   grayscale,
   LineCapStyle,
   PDFDocument,
@@ -8,6 +10,7 @@ import {
   PDFPage,
   popGraphicsState,
   pushGraphicsState,
+  rectangle,
   rgb,
   StandardFonts,
   type Color,
@@ -19,14 +22,14 @@ import { GLUE, ICON_SIZE, INK, quarterArrow, SCISSORS, type Icon } from './icons
 import { placeholderFontSize, placeholderLayout, SLOT_COLORS } from './placeholder';
 import { CUT_AREA, isUpsideDown, sideCells, SLOTS, type Quarter, type Side, type SlotIndex } from './layout';
 
-import { CELL_MM, GRID_MM, MARGIN_MM, PAGE_MM } from './geometry';
+import { BLEED_MM, CELL_MM, CROP_MARK_GAP_MM, GRID_MM, MARGIN_MM, PAGE_MM } from './geometry';
 
 export { CELL_MM, GRID_MM, MARGIN_MM, PAGE_MM };
-const OUTLINE_MM = 0.25;
+const CROP_MARK_MM = 0.25;
 
 /**
  * Pure black as a greyscale colour, used for everything that must print sharply:
- * outline, crosshairs and alignment marks. Unlike RGB black, printer drivers
+ * crop marks, crosshairs and alignment marks. Unlike RGB black, printer drivers
  * render it with black toner only, without halftoning or mixing colours.
  */
 const BLACK = grayscale(0);
@@ -34,7 +37,12 @@ const BLACK = grayscale(0);
 const PT_PER_MM = 72 / 25.4;
 const pt = (mm: number) => mm * PT_PER_MM;
 
-/** JPEG (or PNG) bytes of the four quarters of one input image. */
+/**
+ * JPEG (or PNG) bytes of the four quarters of one input image. Each quarter carries
+ * BLEED_MM of extra image on every side (see images.ts): the neighbouring part of the
+ * picture where it continues, a mirror image beyond the picture's outer border. Only
+ * the sides on the outer edge of the grid are shown.
+ */
 export type QuarterImages = Record<Quarter, Uint8Array>;
 
 /**
@@ -68,7 +76,8 @@ function drawIcon(page: PDFPage, icon: Icon, xMm: number, topMm: number, sizeMm:
 
 /** Crosshair marks in the margin, symmetric so they coincide on front and back when printed duplex. */
 function drawRegistrationMarks(page: PDFPage): void {
-  const c = MARGIN_MM / 2;
+  // In the corner of the margin, clear of the bleed.
+  const c = (MARGIN_MM - BLEED_MM) / 2;
   const arm = 2;
   const color = BLACK;
   const thickness = pt(0.15);
@@ -195,6 +204,64 @@ interface SideTexts {
   centre: CentreTexts;
 }
 
+/**
+ * Crop marks at the grid corners, on the back only: short lines extending the grid
+ * edges into the margin. They start outside the bleed, so nothing touches the card.
+ */
+function drawCropMarks(page: PDFPage): void {
+  const start = BLEED_MM + CROP_MARK_GAP_MM;
+  const thickness = pt(CROP_MARK_MM);
+  const line = (x1: number, y1: number, x2: number, y2: number) =>
+    page.drawLine({
+      start: { x: pt(x1), y: pt(PAGE_MM - y1) },
+      end: { x: pt(x2), y: pt(PAGE_MM - y2) },
+      thickness,
+      color: BLACK,
+    });
+  const edges = [MARGIN_MM, MARGIN_MM + GRID_MM];
+  for (const x of edges) {
+    for (const y of edges) {
+      const out = { x: x === MARGIN_MM ? -1 : 1, y: y === MARGIN_MM ? -1 : 1 };
+      // Vertical mark continues the vertical grid edge, horizontal mark the horizontal one.
+      line(x, y + out.y * start, x, y + out.y * MARGIN_MM);
+      line(x + out.x * start, y, x + out.x * MARGIN_MM, y);
+    }
+  }
+}
+
+/**
+ * Draw an image quarter, extended by the bleed on the sides that lie on the outer
+ * edge of the grid. Called inside the cell's (possibly rotated) coordinate frame,
+ * so `bleed` names the sides in that frame.
+ */
+function drawQuarter(
+  page: PDFPage,
+  img: PDFImage,
+  xMm: number,
+  topMm: number,
+  bleed: { top: boolean; bottom: boolean; left: boolean; right: boolean },
+): void {
+  const b = BLEED_MM;
+  const x0 = xMm - (bleed.left ? b : 0);
+  const x1 = xMm + CELL_MM + (bleed.right ? b : 0);
+  const y0 = topMm - (bleed.top ? b : 0);
+  const y1 = topMm + CELL_MM + (bleed.bottom ? b : 0);
+  page.pushOperators(
+    pushGraphicsState(),
+    rectangle(pt(x0), pt(PAGE_MM - y1), pt(x1 - x0), pt(y1 - y0)),
+    clip(),
+    endPath(),
+  );
+  // The image includes the bleed on all four sides; the clip shows only what is wanted.
+  page.drawImage(img, {
+    x: pt(xMm - b),
+    y: pt(PAGE_MM - topMm - CELL_MM - b),
+    width: pt(CELL_MM + 2 * b),
+    height: pt(CELL_MM + 2 * b),
+  });
+  page.pushOperators(popGraphicsState());
+}
+
 function drawSide(
   page: PDFPage,
   side: Side,
@@ -216,12 +283,12 @@ function drawSide(
     if (c.kind === 'image') {
       const img = images.get(c.slot)?.[c.quarter];
       if (img) {
-        page.drawImage(img, {
-          x: pt(xMm),
-          y: pt(PAGE_MM - topMm - CELL_MM),
-          width: pt(CELL_MM),
-          height: pt(CELL_MM),
-        });
+        // Outer edges of the grid, in page orientation; swapped inside a rotated cell.
+        const edge = { top: cell.row === 0, bottom: cell.row === 3, left: cell.col === 0, right: cell.col === 3 };
+        const bleed = upsideDown
+          ? { top: edge.bottom, bottom: edge.top, left: edge.right, right: edge.left }
+          : edge;
+        drawQuarter(page, img, xMm, topMm, bleed);
       } else {
         drawPlaceholder(page, fonts.bold, c.slot, c.quarter, xMm, topMm);
       }
@@ -233,14 +300,11 @@ function drawSide(
   drawCentre(page, fonts, texts.centre);
   drawAlignmentMarks(page, side, fonts.regular);
 
-  page.drawRectangle({
-    x: pt(MARGIN_MM),
-    y: pt(MARGIN_MM),
-    width: pt(GRID_MM),
-    height: pt(GRID_MM),
-    borderColor: BLACK,
-    borderWidth: pt(OUTLINE_MM),
-  });
+  // Cutting guides only on the back, which is the side the card is cut from: there,
+  // the grid edges run through the middle of images 2 and 3, so the cut must be exact.
+  // The front's edge images (1 and 4) only lose or gain a little of their outer border
+  // if the back is printed slightly off, which the bleed covers.
+  if (side === 'back') drawCropMarks(page);
   drawRegistrationMarks(page);
 }
 

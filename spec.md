@@ -84,7 +84,12 @@ The glue emoji and the instruction in E4 and H1 are rotated by 180°, so they fa
 
 Each glue cell also shows its step number in the gluing order, next to the glue emoji: A4 is 1, D1 is 2, H1 is 3 and E4 is 4.
 
-The whole grid should have a thin black outline, as it is printed on a non-square paper (e.g. A4) and needs to be cut.
+The grid is printed on non-square paper (e.g. A4) and needs to be cut out. The page is the grid (180 mm) plus an 8 mm margin on every side, 196 mm in total.
+
+- Back: corner crop marks show where to cut; the card is cut from the back. They extend the grid edges into the margin and start 1 mm outside the bleed, so no line touches the card.
+  The back is the side that needs an exact cut: its grid edges run through the middle of images 2 and 3 (their inner edges meet there when folded), so any cutting error would show in the centre of those pictures.
+- Front: no cutting guides. Its edge images (1 and 4) touch the grid edge only with their outer border, so a slightly misaligned back just shows a little more or less of that border.
+- Bleed: on both sides, image squares on the outer edge of the grid extend 3 mm beyond it. Where the picture continues beyond the square (towards another quarter), the bleed is the real continuation of the picture; beyond the picture's outer border, it is a mirror image of the edge. Glue and blank cells have no bleed.
 
 The PDF has to be put on a two page PDF file such that if printed double sided, the the front and back grid are aligned.
 
@@ -94,13 +99,13 @@ Printers often place the back side slightly off. To compensate, the centre area 
 
 - The front shows two millimetre scales from -5 to +5 in 0.5 mm steps: a horizontal and a vertical one.
 - The back shows one line per scale, exactly behind its 0 tick.
-- Scales, lines, the grid outline and the corner crosshairs are pure black (greyscale, not RGB), so they print sharply with black toner only.
+- Scales, lines, the crop marks and the corner crosshairs are pure black (greyscale, not RGB), so they print sharply with black toner only.
 
 All icons, instructions, step numbers and the dotted cross are pure black as well, for the same reason. Only the placeholders for missing images are coloured.
 
 Holding the printed sheet against the light, the user reads on the front where the back lines cross the scales (horizontal: positive means right of 0; vertical: positive means below 0) and enters both values in mm in the app.
 The whole back page (grid, marks and crosshairs) is then moved to cancel the offset; the front page is never moved.
-A later test print shows only the remaining error, which the user adds to the current values. Values are limited to ±5 mm, the width of the page margin.
+A later test print shows only the remaining error, which the user adds to the current values. Values are limited to ±5 mm.
 The offset belongs to the printer, so it is saved in the browser and restored on the next visit; a reset button sets it back to 0.
 
 

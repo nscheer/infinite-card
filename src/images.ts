@@ -1,3 +1,4 @@
+import { BLEED_MM, CELL_MM } from './geometry';
 import { QUARTERS, quarterRect, type Quarter } from './layout';
 import type { QuarterImages } from './pdf';
 
@@ -55,15 +56,45 @@ function toJpeg(canvas: HTMLCanvasElement): Promise<Uint8Array> {
   });
 }
 
-/** Split a rendered square into its four quarters, encoded as JPEG. */
+/**
+ * The image surrounded on every side by a mirror image of its own edge, p pixels wide.
+ * Mirroring keeps the transition at a cut invisible where the picture has no more content.
+ */
+function mirrorPad(image: HTMLCanvasElement, p: number): HTMLCanvasElement {
+  const s = image.width;
+  const c = document.createElement('canvas');
+  c.width = c.height = s + 2 * p;
+  const ctx = c.getContext('2d')!;
+  for (const dx of [-1, 0, 1]) {
+    for (const dy of [-1, 0, 1]) {
+      // Mirror across the quarter's left/right (top/bottom) edge for dx (dy) = ∓1.
+      const tx = dx === 0 ? 0 : dx < 0 ? 2 * p : 2 * (p + s);
+      const ty = dy === 0 ? 0 : dy < 0 ? 2 * p : 2 * (p + s);
+      ctx.setTransform(dx === 0 ? 1 : -1, 0, 0, dy === 0 ? 1 : -1, tx, ty);
+      ctx.drawImage(image, p, p);
+    }
+  }
+  return c;
+}
+
+/**
+ * Split a rendered square into its four quarters with bleed, encoded as JPEG.
+ * Each quarter is cut from the padded image with BLEED_MM extra on every side, so the
+ * bleed is the real continuation of the picture towards the other quarters, and a
+ * mirror image only beyond the picture's outer border.
+ */
 export async function quartersAsJpeg(rendered: HTMLCanvasElement): Promise<QuarterImages> {
+  const half = rendered.width / 2;
+  const p = Math.max(1, Math.round((half * BLEED_MM) / CELL_MM));
+  const padded = mirrorPad(rendered, p);
   const entries = await Promise.all(
     QUARTERS.map(async (q): Promise<[Quarter, Uint8Array]> => {
       const r = quarterRect(q, rendered.width);
-      const size = Math.round(r.size);
+      const size = Math.round(r.size) + 2 * p;
       const c = document.createElement('canvas');
       c.width = c.height = size;
-      c.getContext('2d')!.drawImage(rendered, Math.round(r.x), Math.round(r.y), size, size, 0, 0, size, size);
+      // In the padded image, the quarter starts at (r.x + p, r.y + p); take p more on each side.
+      c.getContext('2d')!.drawImage(padded, Math.round(r.x), Math.round(r.y), size, size, 0, 0, size, size);
       return [q, await toJpeg(c)];
     }),
   );
