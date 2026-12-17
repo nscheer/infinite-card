@@ -30,6 +30,13 @@ describe('layout', () => {
     expect(byKind('blank')).toEqual(['B4', 'C1', 'E3', 'H2']);
   });
 
+  it('gives glue cells a fold direction and turns E4 and H1 upside down', () => {
+    expect(cellContent('A4')).toEqual({ kind: 'glue', fold: 'down', upsideDown: false });
+    expect(cellContent('D1')).toEqual({ kind: 'glue', fold: 'up', upsideDown: false });
+    expect(cellContent('E4')).toEqual({ kind: 'glue', fold: 'right', upsideDown: true });
+    expect(cellContent('H1')).toEqual({ kind: 'glue', fold: 'left', upsideDown: true });
+  });
+
   it('orders the back rows E, F, G, H', () => {
     expect(parseLabel('F1')).toEqual({ side: 'back', row: 1, col: 0 });
     expect(parseLabel('G4')).toEqual({ side: 'back', row: 2, col: 3 });

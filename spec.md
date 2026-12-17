@@ -57,6 +57,16 @@ The cells without any elements (B2, B3, C2, C3 on the front and G2, G3, F2, F3 o
 When folding, the user needs to put glue on A4 and D1, then fold the top row down and the bottom row up, halfing the square.  
 Then E4 and H1 will receive glue as well - then folding the left column to the middle and the right column to the middle, so it is a square again.  
 The cells that receive glue should get a glue emoji.
+Below the glue emoji, each glue cell shows the folding instruction as text:
+
+```
+A4: Add glue and fold down
+D1: Add glue and fold up
+E4: Add glue and fold right
+H1: Add glue and fold left
+```
+
+The glue emoji and the instruction in E4 and H1 are rotated by 180°, so they face upwards after the first two folds.
 
 The whole grid should have a thin black outline, as it is printed on a non-square paper (e.g. A4) and needs to be cut.
 

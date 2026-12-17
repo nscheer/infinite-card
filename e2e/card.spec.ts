@@ -167,10 +167,15 @@ test('downloads a PDF with placeholders for missing images', async ({ page }) =>
       const content = await (await doc.getPage(p)).getTextContent();
       out.push(...content.items.map((i: { str?: string }) => (i.str ?? '').trim()).filter(Boolean));
     }
-    return out.sort();
+    return out;
   }, pdf.toString('base64'));
   // Four cells each for images 1, 3 and 4.
-  expect(texts).toEqual(['1', '1', '1', '1', '3', '3', '3', '3', '4', '4', '4', '4']);
+  expect(texts.filter((s) => /^\d$/.test(s)).sort()).toEqual(['1', '1', '1', '1', '3', '3', '3', '3', '4', '4', '4', '4']);
+  // Folding instructions in the glue cells (wrapped over several lines).
+  const allText = texts.join(' ');
+  for (const fold of ['down', 'up', 'right', 'left']) {
+    expect(allText).toContain(`Add glue and fold ${fold}`);
+  }
 });
 
 test('downloads a PDF without any images', async ({ page }) => {

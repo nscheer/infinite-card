@@ -9,6 +9,7 @@
 export type Side = 'front' | 'back';
 export type SlotIndex = 0 | 1 | 2 | 3;
 export type Quarter = 'tl' | 'tr' | 'bl' | 'br';
+export type FoldDirection = 'down' | 'up' | 'right' | 'left';
 
 export const SLOTS: readonly SlotIndex[] = [0, 1, 2, 3];
 export const QUARTERS: readonly Quarter[] = ['tl', 'tr', 'bl', 'br'];
@@ -16,7 +17,7 @@ export const QUARTERS: readonly Quarter[] = ['tl', 'tr', 'bl', 'br'];
 export type CellContent =
   | { kind: 'image'; slot: SlotIndex; quarter: Quarter }
   | { kind: 'cut' }
-  | { kind: 'glue' }
+  | { kind: 'glue'; fold: FoldDirection; upsideDown: boolean }
   | { kind: 'blank' };
 
 export interface Cell {
@@ -43,8 +44,23 @@ export const IMAGE_PLACEMENT: Record<SlotIndex, readonly [string, string, string
 /** Cells that are cut away while folding. */
 export const CUT_CELLS: readonly string[] = ['B2', 'B3', 'C2', 'C3', 'F2', 'F3', 'G2', 'G3'];
 
-/** Cells that receive glue while folding. */
-export const GLUE_CELLS: readonly string[] = ['A4', 'D1', 'E4', 'H1'];
+export interface GlueCell {
+  /** Direction of the fold that follows, as printed in the cell's instruction. */
+  fold: FoldDirection;
+  /**
+   * Icon and instruction are rotated by 180°. E4 and H1 only face the user after
+   * the top and bottom rows have been folded over, which turns them upside down.
+   */
+  upsideDown: boolean;
+}
+
+/** Cells that receive glue while folding, in folding order. */
+export const GLUE_CELLS: Readonly<Record<string, GlueCell>> = {
+  A4: { fold: 'down', upsideDown: false },
+  D1: { fold: 'up', upsideDown: false },
+  E4: { fold: 'right', upsideDown: true },
+  H1: { fold: 'left', upsideDown: true },
+};
 
 export function parseLabel(label: string): { side: Side; row: number; col: number } {
   const m = /^([A-H])([1-4])$/.exec(label);
@@ -74,7 +90,8 @@ export function cellContent(label: string): CellContent {
     if (idx >= 0) return { kind: 'image', slot, quarter: QUARTERS[idx] };
   }
   if (CUT_CELLS.includes(label)) return { kind: 'cut' };
-  if (GLUE_CELLS.includes(label)) return { kind: 'glue' };
+  const glue = GLUE_CELLS[label];
+  if (glue) return { kind: 'glue', ...glue };
   return { kind: 'blank' };
 }
 

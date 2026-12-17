@@ -1,4 +1,5 @@
-import { GLUE, SCISSORS, drawIconCanvas, quarterArrow } from './icons';
+import { glueLayout, type GlueTexts } from './glue';
+import { GLUE, INK, SCISSORS, drawIconCanvas, quarterArrow } from './icons';
 import type { SlotImage } from './images';
 import { quarterRect, sideCells, type Side } from './layout';
 import { CELL_MM, ICON_MM } from './pdf';
@@ -8,7 +9,12 @@ import { placeholderFontSize, placeholderLayout, SLOT_COLORS } from './placehold
  * Draw one side of the card into a canvas. Unlike the PDF, the preview also shows
  * faint cell borders and labels, and tints the placeholders of missing images.
  */
-export function renderSide(canvas: HTMLCanvasElement, side: Side, slots: readonly (SlotImage | null)[]): void {
+export function renderSide(
+  canvas: HTMLCanvasElement,
+  side: Side,
+  slots: readonly (SlotImage | null)[],
+  glueTexts: GlueTexts,
+): void {
   const cssSize = canvas.clientWidth || 360;
   const dpr = window.devicePixelRatio || 1;
   const px = Math.round(cssSize * dpr);
@@ -44,9 +50,28 @@ export function renderSide(canvas: HTMLCanvasElement, side: Side, slots: readonl
         ctx.fillText(text, x + l.textX, y + l.baselineY);
         drawIconCanvas(ctx, quarterArrow(content.quarter, color), x + l.arrowX, y + l.arrowY, l.arrowSize);
       }
-    } else if (content.kind === 'cut' || content.kind === 'glue') {
+    } else if (content.kind === 'cut') {
       const size = (cell * ICON_MM) / CELL_MM;
-      drawIconCanvas(ctx, content.kind === 'cut' ? SCISSORS : GLUE, x + (cell - size) / 2, y + (cell - size) / 2, size);
+      drawIconCanvas(ctx, SCISSORS, x + (cell - size) / 2, y + (cell - size) / 2, size);
+    } else if (content.kind === 'glue') {
+      const font = (size: number) => `400 ${size}px Helvetica, Arial, system-ui, sans-serif`;
+      const l = glueLayout(cell, glueTexts[content.fold], (s, size) => {
+        ctx.font = font(size);
+        return ctx.measureText(s).width;
+      });
+      ctx.save();
+      if (content.upsideDown) {
+        ctx.translate(x + cell / 2, y + cell / 2);
+        ctx.rotate(Math.PI);
+        ctx.translate(-(x + cell / 2), -(y + cell / 2));
+      }
+      drawIconCanvas(ctx, GLUE, x + l.iconX, y + l.iconY, l.iconSize);
+      ctx.font = font(l.fontSize);
+      ctx.fillStyle = INK;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      for (const line of l.lines) ctx.fillText(line.text, x + line.x, y + line.y);
+      ctx.restore();
     }
   }
 

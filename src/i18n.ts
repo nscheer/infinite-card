@@ -28,6 +28,10 @@ const STRINGS = {
     loadError: 'This file could not be read as an image.',
     pdfError: 'Creating the PDF failed.',
     privacy: 'Everything happens in your browser. No images are uploaded anywhere.',
+    glueDown: 'Add glue and fold down',
+    glueUp: 'Add glue and fold up',
+    glueRight: 'Add glue and fold right',
+    glueLeft: 'Add glue and fold left',
   },
   de: {
     title: 'Unendliche Grußkarte',
@@ -56,6 +60,10 @@ const STRINGS = {
     loadError: 'Diese Datei konnte nicht als Bild gelesen werden.',
     pdfError: 'Das PDF konnte nicht erstellt werden.',
     privacy: 'Alles passiert in deinem Browser. Es werden keine Bilder hochgeladen.',
+    glueDown: 'Kleber auftragen und nach unten falten',
+    glueUp: 'Kleber auftragen und nach oben falten',
+    glueRight: 'Kleber auftragen und nach rechts falten',
+    glueLeft: 'Kleber auftragen und nach links falten',
   },
 } satisfies Record<Lang, Record<string, string>>;
 

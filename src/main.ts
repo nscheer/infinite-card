@@ -1,5 +1,6 @@
 import './style.css';
 import { openCropDialog } from './cropper';
+import type { GlueTexts } from './glue';
 import { applyStaticStrings, getLang, onLangChange, setLang, t, type Lang } from './i18n';
 import { centeredCrop, isSquare, loadImage, quartersAsJpeg, renderCrop, type SlotImage } from './images';
 import { SLOTS, type SlotIndex } from './layout';
@@ -19,6 +20,10 @@ const backCanvas = $<HTMLCanvasElement>('#preview-back');
 const downloadBtn = $<HTMLButtonElement>('#download');
 const statusEl = $('#download-status');
 const errorEl = $('#error');
+
+function glueTexts(): GlueTexts {
+  return { down: t('glueDown'), up: t('glueUp'), right: t('glueRight'), left: t('glueLeft') };
+}
 
 function showError(msg: string | null): void {
   errorEl.textContent = msg ?? '';
@@ -154,8 +159,8 @@ function renderSlotCard(i: SlotIndex): HTMLElement {
 
 function update(): void {
   slotsEl.replaceChildren(...SLOTS.map(renderSlotCard));
-  renderSide(frontCanvas, 'front', slots);
-  renderSide(backCanvas, 'back', slots);
+  renderSide(frontCanvas, 'front', slots, glueTexts());
+  renderSide(backCanvas, 'back', slots, glueTexts());
   downloadBtn.disabled = busy;
   downloadBtn.textContent = busy ? t('generating') : t('download');
   statusEl.textContent = slots.every(Boolean) ? t('ready') : `${t('ready')} ${t('missingImages')}`;
@@ -171,7 +176,7 @@ async function download(): Promise<void> {
   update();
   try {
     const quarters = await Promise.all(slots.map((s) => (s ? quartersAsJpeg(s.rendered) : null)));
-    const bytes = await buildPdf(quarters, t('title'));
+    const bytes = await buildPdf(quarters, { title: t('title'), glueTexts: glueTexts() });
     const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
     const a = document.createElement('a');
     a.href = url;
@@ -196,8 +201,8 @@ onLangChange(() => {
   update();
 });
 window.addEventListener('resize', () => {
-  renderSide(frontCanvas, 'front', slots);
-  renderSide(backCanvas, 'back', slots);
+  renderSide(frontCanvas, 'front', slots, glueTexts());
+  renderSide(backCanvas, 'back', slots, glueTexts());
 });
 // Don't navigate away when a file is dropped outside a slot.
 window.addEventListener('dragover', (e) => e.preventDefault());

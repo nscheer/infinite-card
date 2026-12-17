@@ -14,7 +14,7 @@ export interface IconPart {
 export type Icon = readonly IconPart[];
 
 export const ICON_SIZE = 24;
-const INK = '#4a4a4a';
+export const INK = '#4a4a4a';
 
 export const SCISSORS: Icon = [
   { d: 'M4.5 18.5 A3 3 0 1 0 10.5 18.5 A3 3 0 1 0 4.5 18.5 Z', stroke: INK, strokeWidth: 1.6 },

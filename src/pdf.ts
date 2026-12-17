@@ -1,7 +1,19 @@
-import { PDFDocument, PDFFont, PDFImage, PDFPage, rgb, StandardFonts, type RGB } from 'pdf-lib';
-import { GLUE, ICON_SIZE, quarterArrow, SCISSORS, type Icon } from './icons';
+import {
+  concatTransformationMatrix,
+  PDFDocument,
+  PDFFont,
+  PDFImage,
+  PDFPage,
+  popGraphicsState,
+  pushGraphicsState,
+  rgb,
+  StandardFonts,
+  type RGB,
+} from 'pdf-lib';
+import { GLUE_TEXTS_EN, glueLayout, type GlueTexts } from './glue';
+import { GLUE, ICON_SIZE, INK, quarterArrow, SCISSORS, type Icon } from './icons';
 import { placeholderFontSize, placeholderLayout, SLOT_COLORS } from './placeholder';
-import { sideCells, SLOTS, type Quarter, type Side, type SlotIndex } from './layout';
+import { sideCells, SLOTS, type GlueCell, type Quarter, type Side, type SlotIndex } from './layout';
 
 export const GRID_MM = 180;
 export const MARGIN_MM = 5;
@@ -77,7 +89,38 @@ function drawPlaceholder(page: PDFPage, font: PDFFont, slot: SlotIndex, quarter:
   drawIcon(page, quarterArrow(quarter, color), xMm + mm(l.arrowX), topMm + mm(l.arrowY), mm(l.arrowSize));
 }
 
-function drawSide(page: PDFPage, side: Side, images: Map<SlotIndex, Record<Quarter, PDFImage>>, font: PDFFont): void {
+/** Glue icon with the folding instruction below it; rotated by 180° for upside-down cells. */
+function drawGlue(page: PDFPage, font: PDFFont, glue: GlueCell, text: string, xMm: number, topMm: number): void {
+  const cell = pt(CELL_MM);
+  const left = pt(xMm);
+  const top = pt(PAGE_MM - topMm);
+  const l = glueLayout(cell, text, (s, size) => font.widthOfTextAtSize(s, size));
+
+  if (glue.upsideDown) {
+    const cx = left + cell / 2;
+    const cy = top - cell / 2;
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(-1, 0, 0, -1, 2 * cx, 2 * cy));
+  }
+  const mm = (p: number) => p / PT_PER_MM;
+  drawIcon(page, GLUE, xMm + mm(l.iconX), topMm + mm(l.iconY), mm(l.iconSize));
+  for (const line of l.lines) {
+    page.drawText(line.text, { x: left + line.x, y: top - line.y, size: l.fontSize, font, color: hexToRgb(INK) });
+  }
+  if (glue.upsideDown) page.pushOperators(popGraphicsState());
+}
+
+interface Fonts {
+  bold: PDFFont;
+  regular: PDFFont;
+}
+
+function drawSide(
+  page: PDFPage,
+  side: Side,
+  images: Map<SlotIndex, Record<Quarter, PDFImage>>,
+  fonts: Fonts,
+  glueTexts: GlueTexts,
+): void {
   for (const cell of sideCells(side)) {
     const xMm = MARGIN_MM + cell.col * CELL_MM;
     const topMm = MARGIN_MM + cell.row * CELL_MM;
@@ -92,11 +135,13 @@ function drawSide(page: PDFPage, side: Side, images: Map<SlotIndex, Record<Quart
           height: pt(CELL_MM),
         });
       } else {
-        drawPlaceholder(page, font, c.slot, c.quarter, xMm, topMm);
+        drawPlaceholder(page, fonts.bold, c.slot, c.quarter, xMm, topMm);
       }
-    } else if (c.kind === 'cut' || c.kind === 'glue') {
+    } else if (c.kind === 'cut') {
       const inset = (CELL_MM - ICON_MM) / 2;
-      drawIcon(page, c.kind === 'cut' ? SCISSORS : GLUE, xMm + inset, topMm + inset, ICON_MM);
+      drawIcon(page, SCISSORS, xMm + inset, topMm + inset, ICON_MM);
+    } else if (c.kind === 'glue') {
+      drawGlue(page, fonts.regular, c, glueTexts[c.fold], xMm, topMm);
     }
   }
 
@@ -115,7 +160,14 @@ function drawSide(page: PDFPage, side: Side, images: Map<SlotIndex, Record<Quart
  * Build the two-page PDF: page 1 is the front, page 2 the back.
  * Slots without images get a placeholder label in each of their cells.
  */
-export async function buildPdf(slots: readonly (QuarterImages | null)[], title = 'Infinite Card'): Promise<Uint8Array> {
+export interface PdfOptions {
+  title?: string;
+  /** Folding instructions printed in the glue cells, in the user's language. */
+  glueTexts?: GlueTexts;
+}
+
+export async function buildPdf(slots: readonly (QuarterImages | null)[], options: PdfOptions = {}): Promise<Uint8Array> {
+  const { title = 'Infinite Card', glueTexts = GLUE_TEXTS_EN } = options;
   const doc = await PDFDocument.create();
   doc.setTitle(title);
   doc.setCreator('Infinite Card');
@@ -130,10 +182,13 @@ export async function buildPdf(slots: readonly (QuarterImages | null)[], title =
     images.set(slot, { tl, tr, bl, br });
   }
 
-  const font = await doc.embedFont(StandardFonts.HelveticaBold);
+  const fonts = {
+    bold: await doc.embedFont(StandardFonts.HelveticaBold),
+    regular: await doc.embedFont(StandardFonts.Helvetica),
+  };
   for (const side of ['front', 'back'] as const) {
     const page = doc.addPage([pt(PAGE_MM), pt(PAGE_MM)]);
-    drawSide(page, side, images, font);
+    drawSide(page, side, images, fonts, glueTexts);
   }
   return doc.save();
 }
