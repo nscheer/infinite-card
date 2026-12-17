@@ -38,16 +38,16 @@ describe('layout', () => {
   });
 
   it('places image quarters as seen in the folded card', () => {
-    expect(IMAGE_PLACEMENT[0]).toEqual(['A3', 'A2', 'D3', 'D2']);
-    expect(IMAGE_PLACEMENT[1]).toEqual(['C4', 'A1', 'D4', 'B1']);
-    expect(IMAGE_PLACEMENT[2]).toEqual(['E1', 'E2', 'H3', 'H4']);
-    expect(IMAGE_PLACEMENT[3]).toEqual(['F1', 'F4', 'G1', 'G4']);
+    expect(IMAGE_PLACEMENT[0]).toEqual(['A2', 'A3', 'D2', 'D3']);
+    expect(IMAGE_PLACEMENT[1]).toEqual(['F4', 'F1', 'G4', 'G1']);
+    expect(IMAGE_PLACEMENT[2]).toEqual(['E2', 'E1', 'H4', 'H3']);
+    expect(IMAGE_PLACEMENT[3]).toEqual(['A1', 'C4', 'B1', 'D4']);
   });
 
-  it('rotates only the quarters of image 1 by 180°', () => {
+  it('rotates only the quarters of image 3 by 180°', () => {
     for (const slot of SLOTS) {
       for (const label of IMAGE_PLACEMENT[slot]) {
-        expect(cellContent(label)).toMatchObject({ kind: 'image', slot, upsideDown: slot === 0 });
+        expect(cellContent(label)).toMatchObject({ kind: 'image', slot, upsideDown: slot === 2 });
       }
     }
   });

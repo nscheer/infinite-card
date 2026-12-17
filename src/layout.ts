@@ -38,17 +38,17 @@ const ROWS: Record<Side, readonly string[]> = {
  * Ordered so that the folded card shows the images in order 1, 2, 3, 4.
  */
 export const IMAGE_PLACEMENT: Record<SlotIndex, readonly [string, string, string, string]> = {
-  0: ['A3', 'A2', 'D3', 'D2'],
-  1: ['C4', 'A1', 'D4', 'B1'],
-  2: ['E1', 'E2', 'H3', 'H4'],
-  3: ['F1', 'F4', 'G1', 'G4'],
+  0: ['A2', 'A3', 'D2', 'D3'],
+  1: ['F4', 'F1', 'G4', 'G1'],
+  2: ['E2', 'E1', 'H4', 'H3'],
+  3: ['A1', 'C4', 'B1', 'D4'],
 };
 
 /**
  * Images whose quarters are printed rotated by 180°, because they are seen
  * upside down in the folded card.
  */
-export const IMAGE_UPSIDE_DOWN: Record<SlotIndex, boolean> = { 0: true, 1: false, 2: false, 3: false };
+export const IMAGE_UPSIDE_DOWN: Record<SlotIndex, boolean> = { 0: false, 1: false, 2: true, 3: false };
 
 /** Cells that are cut away while folding. */
 export const CUT_CELLS: readonly string[] = ['B2', 'B3', 'C2', 'C3', 'F2', 'F3', 'G2', 'G3'];

@@ -37,25 +37,26 @@ The four uploded images (named INPUT-1, INPUT-2, INPUT-3 and INPUT-4) are cut in
   
 ```
 INPUT-1
-A3|A2
-D3|D2
+A2|A3
+D2|D3
 
 INPUT-2
-C4|A1
-D4|B1
+F4|F1
+G4|G1
 
 INPUT-3
-E1|E2
-H3|H4
+E2|E1
+H4|H3
 
 INPUT-4
-F1|F4
-G1|G4
+A1|C4
+B1|D4
 ```
 
 Each table shows the image's quarters as they appear in the image (top-left, top-right / bottom-left, bottom-right).
 When the folded card is turned, the images appear in order: INPUT-1, INPUT-2, INPUT-3, INPUT-4.
-All squares from INPUT-1 are rotated by 180° in the output, because image 1 is seen upside down in the folded card. All other squares are printed upright.
+All squares from INPUT-3 are rotated by 180° in the output, because image 3 is seen upside down in the folded card. All other squares are printed upright.
+This layout was verified with a folded test print (photos of all four folding states).
 
 The cells without any elements (B2, B3, C2, C3 on the front and G2, G3, F2, F3 on the back) will be cut away during folding.
 On both sides, this centre area shows a dotted cross through the middle of the page, marking the two half folds. It is the only fold guide on the card; the rest of the grid has none.
