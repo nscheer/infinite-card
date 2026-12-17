@@ -62,6 +62,7 @@ On both sides, this centre area shows one block of instructions: the folding ins
 
 ```
 First fold the sheet in half, then fold each half in half again – horizontally and vertically.
+Crease every fold in both directions.
 Then cut out this square.
 ```
 

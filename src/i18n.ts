@@ -32,7 +32,7 @@ const STRINGS = {
     glueUp: 'Add glue and fold up',
     glueRight: 'Add glue and fold right',
     glueLeft: 'Add glue and fold left',
-    centreFold: 'First fold the sheet in half, then fold each half in half again – horizontally and vertically.',
+    centreFold: 'First fold the sheet in half, then fold each half in half again – horizontally and vertically.\nCrease every fold in both directions.',
     centreCut: 'Then cut out this square.',
   },
   de: {
@@ -66,7 +66,7 @@ const STRINGS = {
     glueUp: 'Kleber auftragen und nach oben falten',
     glueRight: 'Kleber auftragen und nach rechts falten',
     glueLeft: 'Kleber auftragen und nach links falten',
-    centreFold: 'Falte das Blatt zuerst in der Mitte und dann jede Hälfte noch einmal – waagerecht und senkrecht.',
+    centreFold: 'Falte das Blatt zuerst in der Mitte und dann jede Hälfte noch einmal – waagerecht und senkrecht.\nKnicke jeden Falz in beide Richtungen.',
     centreCut: 'Schneide dann dieses Quadrat aus.',
   },
 } satisfies Record<Lang, Record<string, string>>;

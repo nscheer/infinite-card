@@ -36,20 +36,22 @@ const BADGE_RATIO = 0.17;
 /** Approximate height of digits relative to the font size. */
 const DIGIT_HEIGHT = 0.72;
 
-/** Greedy word wrap to the given width. */
+/** Greedy word wrap to the given width. A newline in the text always starts a new line. */
 export function wrapText(text: string, maxWidth: number, fontSize: number, measure: MeasureText): string[] {
   const lines: string[] = [];
-  let line = '';
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    const candidate = line ? `${line} ${word}` : word;
-    if (line && measure(candidate, fontSize) > maxWidth) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = candidate;
+  for (const paragraph of text.split('\n')) {
+    let line = '';
+    for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (line && measure(candidate, fontSize) > maxWidth) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = candidate;
+      }
     }
+    if (line) lines.push(line);
   }
-  if (line) lines.push(line);
   return lines;
 }
 

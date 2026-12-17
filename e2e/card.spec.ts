@@ -208,6 +208,7 @@ test('downloads a PDF with placeholders for missing images', async ({ page }) =>
   // Centre instructions, once per side.
   expect(allText.split('Then cut out this square.')).toHaveLength(3);
   expect(allText.split('First fold the sheet in half').length).toBe(3);
+  expect(allText.split('in both directions.').length).toBe(3);
 });
 
 test('downloads a PDF without any images', async ({ page }) => {

@@ -11,7 +11,7 @@ export interface CentreTexts {
 }
 
 export const CENTRE_TEXTS_EN: CentreTexts = {
-  fold: 'First fold the sheet in half, then fold each half in half again – horizontally and vertically.',
+  fold: 'First fold the sheet in half, then fold each half in half again – horizontally and vertically.\nCrease every fold in both directions.',
   cut: 'Then cut out this square.',
 };
 
