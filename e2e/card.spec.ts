@@ -509,6 +509,8 @@ test('keeps the card height when an image is added, with crop and remove on the 
 test('starts in German, switches to English and back', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  // DE, the default, is the left button.
+  await expect(page.locator('.lang-switch button')).toHaveText(['DE', 'EN']);
   await expect(page.locator('h1')).toHaveText('Unendliche Grußkarte');
   await expect(page.locator('#download')).toHaveText('PDF herunterladen');
   await page.locator('[data-lang=en]').click();
