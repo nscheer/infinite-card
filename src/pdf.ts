@@ -1,5 +1,6 @@
 import {
   concatTransformationMatrix,
+  grayscale,
   LineCapStyle,
   PDFDocument,
   PDFFont,
@@ -9,7 +10,7 @@ import {
   pushGraphicsState,
   rgb,
   StandardFonts,
-  type RGB,
+  type Color,
 } from 'pdf-lib';
 import { alignmentMarks, backShift, NO_OFFSET, type BackOffset } from './alignment';
 import { CENTRE_TEXTS_EN, centreLayout, type CentreTexts, type TextBlock } from './centre';
@@ -23,15 +24,27 @@ import { CELL_MM, GRID_MM, MARGIN_MM, PAGE_MM } from './geometry';
 export { CELL_MM, GRID_MM, MARGIN_MM, PAGE_MM };
 const OUTLINE_MM = 0.25;
 
+/**
+ * Pure black as a greyscale colour, used for everything that must print sharply:
+ * outline, crosshairs and alignment marks. Unlike RGB black, printer drivers
+ * render it with black toner only, without halftoning or mixing colours.
+ */
+const BLACK = grayscale(0);
+
 const PT_PER_MM = 72 / 25.4;
 const pt = (mm: number) => mm * PT_PER_MM;
 
 /** JPEG (or PNG) bytes of the four quarters of one input image. */
 export type QuarterImages = Record<Quarter, Uint8Array>;
 
-function hexToRgb(hex: string): RGB {
+/**
+ * Colour for a hex value. Black, white and greys become greyscale colours, which
+ * printers render with black toner only; everything else stays RGB.
+ */
+function pdfColor(hex: string): Color {
   const n = parseInt(hex.slice(1), 16);
-  return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  return r === g && g === b ? grayscale(r / 255) : rgb(r / 255, g / 255, b / 255);
 }
 
 function isPng(bytes: Uint8Array): boolean {
@@ -46,8 +59,8 @@ function drawIcon(page: PDFPage, icon: Icon, xMm: number, topMm: number, sizeMm:
       x: pt(xMm),
       y: pt(PAGE_MM - topMm),
       scale,
-      color: part.fill ? hexToRgb(part.fill) : undefined,
-      borderColor: part.stroke ? hexToRgb(part.stroke) : undefined,
+      color: part.fill ? pdfColor(part.fill) : undefined,
+      borderColor: part.stroke ? pdfColor(part.stroke) : undefined,
       borderWidth: part.stroke ? (part.strokeWidth ?? 1) : undefined,
     });
   }
@@ -57,7 +70,7 @@ function drawIcon(page: PDFPage, icon: Icon, xMm: number, topMm: number, sizeMm:
 function drawRegistrationMarks(page: PDFPage): void {
   const c = MARGIN_MM / 2;
   const arm = 2;
-  const color = rgb(0, 0, 0);
+  const color = BLACK;
   const thickness = pt(0.15);
   for (const [x, y] of [
     [c, c],
@@ -84,7 +97,7 @@ function drawPlaceholder(page: PDFPage, font: PDFFont, slot: SlotIndex, quarter:
     y: pt(PAGE_MM - topMm) - l.baselineY,
     size: l.fontSize,
     font,
-    color: hexToRgb(color),
+    color: pdfColor(color),
   });
   const mm = (p: number) => p / PT_PER_MM;
   drawIcon(page, quarterArrow(quarter, color), xMm + mm(l.arrowX), topMm + mm(l.arrowY), mm(l.arrowSize));
@@ -105,25 +118,25 @@ function drawGlue(page: PDFPage, fonts: Fonts, step: number, text: string, xMm: 
 
   const b = l.badge;
   const stepText = String(step);
-  page.drawCircle({ x: left + b.cx, y: top - b.cy, size: b.radius, color: hexToRgb(INK) });
+  page.drawCircle({ x: left + b.cx, y: top - b.cy, size: b.radius, color: pdfColor(INK) });
   page.drawText(stepText, {
     x: left + b.cx - fonts.bold.widthOfTextAtSize(stepText, b.fontSize) / 2,
     y: top - b.baselineY,
     size: b.fontSize,
     font: fonts.bold,
-    color: rgb(1, 1, 1),
+    color: grayscale(1),
   });
 
   const mm = (p: number) => p / PT_PER_MM;
   drawIcon(page, GLUE, xMm + mm(l.iconX), topMm + mm(l.iconY), mm(l.iconSize));
   for (const line of l.lines) {
-    page.drawText(line.text, { x: left + line.x, y: top - line.y, size: l.fontSize, font, color: hexToRgb(INK) });
+    page.drawText(line.text, { x: left + line.x, y: top - line.y, size: l.fontSize, font, color: pdfColor(INK) });
   }
 }
 
 function drawTextBlock(page: PDFPage, font: PDFFont, block: TextBlock, left: number, top: number): void {
   for (const line of block.lines) {
-    page.drawText(line.text, { x: left + line.x, y: top - line.y, size: block.fontSize, font, color: hexToRgb(INK) });
+    page.drawText(line.text, { x: left + line.x, y: top - line.y, size: block.fontSize, font, color: pdfColor(INK) });
   }
 }
 
@@ -146,7 +159,7 @@ function drawCentre(page: PDFPage, fonts: Fonts, texts: CentreTexts): void {
       start: { x: left + s.x1, y: top - s.y1 },
       end: { x: left + s.x2, y: top - s.y2 },
       thickness: l.cross.dotSize,
-      color: hexToRgb(INK),
+      color: pdfColor(INK),
       dashArray: [0, l.cross.dotSpacing],
       lineCap: LineCapStyle.Round,
     });
@@ -159,7 +172,7 @@ function drawCentre(page: PDFPage, fonts: Fonts, texts: CentreTexts): void {
 
 /** Duplex alignment scales (front) or lines (back) in the centre area. */
 function drawAlignmentMarks(page: PDFPage, side: Side, font: PDFFont): void {
-  const color = hexToRgb(INK);
+  const color = BLACK;
   for (const m of alignmentMarks(side)) {
     if (m.kind === 'line') {
       page.drawLine({
@@ -225,7 +238,7 @@ function drawSide(
     y: pt(MARGIN_MM),
     width: pt(GRID_MM),
     height: pt(GRID_MM),
-    borderColor: rgb(0, 0, 0),
+    borderColor: BLACK,
     borderWidth: pt(OUTLINE_MM),
   });
   drawRegistrationMarks(page);

@@ -162,8 +162,8 @@ function drawCentre(ctx: CanvasRenderingContext2D, cell: number, texts: CentreTe
 function drawAlignmentMarks(ctx: CanvasRenderingContext2D, side: Side, cssSize: number): void {
   const scale = cssSize / GRID_MM;
   const px = (mm: number) => (mm - MARGIN_MM) * scale;
-  ctx.strokeStyle = INK;
-  ctx.fillStyle = INK;
+  ctx.strokeStyle = '#000';
+  ctx.fillStyle = '#000';
   for (const m of alignmentMarks(side)) {
     if (m.kind === 'line') {
       ctx.lineWidth = Math.max(0.5, m.width * scale);

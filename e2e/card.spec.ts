@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { QUARTERS, sideCells, type Quarter } from '../src/layout';
+import { H_SCALE_X, SCALE_Y, V_SCALE_X } from '../src/alignment';
 import { CELL_MM, MARGIN_MM, PAGE_MM } from '../src/pdf';
 
 const PDFJS_DIR = path.resolve('node_modules/pdfjs-dist/build');
@@ -287,6 +288,61 @@ test('moves only the back page by the saved printer offset', async ({ page }) =>
   await expect(page.locator('#offset-h')).toHaveValue('0');
   await page.reload();
   await expect(page.locator('#offset-v')).toHaveValue('0');
+});
+
+test('prints marks, icons, instructions and fold guides in pure black', async ({ page }) => {
+  await page.goto('/');
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#download').click();
+  const pdf = fs.readFileSync(await (await downloadPromise).path());
+
+  await routePdfjs(page);
+  // Darkest pixel in a window around each element; grey would stay well above 0.
+  const darkest = await page.evaluate(
+    async ({ b64, pageMm, probes }) => {
+      const pdfjs = await import(/* @vite-ignore */ `${location.origin}/__pdfjs/pdf.mjs`);
+      pdfjs.GlobalWorkerOptions.workerSrc = `${location.origin}/__pdfjs/pdf.worker.mjs`;
+      const doc = await pdfjs.getDocument({ data: Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)) }).promise;
+      const out: number[] = [];
+      for (const p of probes) {
+        const pg = await doc.getPage(p.page);
+        const vp = pg.getViewport({ scale: 8 });
+        const c = document.createElement('canvas');
+        c.width = vp.width;
+        c.height = vp.height;
+        const ctx = c.getContext('2d')!;
+        await pg.render({ canvas: c, canvasContext: ctx, viewport: vp }).promise;
+        const k = c.width / pageMm;
+        const [w, h] = [p.w ?? 2, p.h ?? 2];
+        const d = ctx.getImageData(
+          Math.round((p.x - w / 2) * k),
+          Math.round((p.y - h / 2) * k),
+          Math.round(w * k),
+          Math.round(h * k),
+        ).data;
+        let min = Infinity;
+        for (let i = 0; i < d.length; i += 4) min = Math.min(min, Math.max(d[i], d[i + 1], d[i + 2]));
+        out.push(min);
+      }
+      return out;
+    },
+    {
+      b64: pdf.toString('base64'),
+      pageMm: PAGE_MM,
+      probes: [
+        { page: 1, x: H_SCALE_X - 2, y: SCALE_Y }, // horizontal scale, base line
+        { page: 1, x: V_SCALE_X, y: SCALE_Y + 3 }, // vertical scale, base line
+        { page: 2, x: PAGE_MM - H_SCALE_X, y: SCALE_Y - 1.5 }, // back line for the horizontal scale
+        { page: 2, x: PAGE_MM - V_SCALE_X + 1, y: SCALE_Y }, // back line for the vertical scale
+        { page: 1, x: 162.5, y: 27.5, w: 40, h: 40 }, // glue cell A4: icon, step number, instruction
+        { page: 1, x: PAGE_MM / 2, y: 104, w: 12, h: 10 }, // scissors below the horizontal fold
+        { page: 1, x: PAGE_MM / 2, y: 84, w: 70, h: 10 }, // folding instruction above it
+        { page: 1, x: PAGE_MM / 2, y: 60, w: 1, h: 10 }, // dotted vertical fold line
+        { page: 1, x: 65, y: PAGE_MM / 2, w: 10, h: 1 }, // dotted horizontal fold line
+      ] as { page: number; x: number; y: number; w?: number; h?: number }[],
+    },
+  );
+  for (const value of darkest) expect(value).toBeLessThan(20);
 });
 
 test('switches the interface to German', async ({ page }) => {
