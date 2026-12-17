@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { backOf, cellContent, IMAGE_PLACEMENT, parseLabel, quarterRect, sideCells, SLOTS } from './layout';
+
+describe('layout', () => {
+  it('mirrors front and back horizontally', () => {
+    expect(backOf('A1')).toBe('E4');
+    expect(backOf('B2')).toBe('F3');
+    expect(backOf('C3')).toBe('G2');
+    expect(backOf('D4')).toBe('H1');
+    for (const c of [...sideCells('front'), ...sideCells('back')]) {
+      expect(backOf(backOf(c.label))).toBe(c.label);
+    }
+  });
+
+  it('places every image quarter on a distinct cell', () => {
+    const labels = SLOTS.flatMap((s) => [...IMAGE_PLACEMENT[s]]);
+    expect(new Set(labels).size).toBe(16);
+    labels.forEach((l) => expect(cellContent(l).kind).toBe('image'));
+  });
+
+  it('assigns cut, glue and blank cells as specified', () => {
+    const byKind = (kind: string) =>
+      [...sideCells('front'), ...sideCells('back')]
+        .filter((c) => c.content.kind === kind)
+        .map((c) => c.label)
+        .sort();
+    expect(byKind('cut')).toEqual(['B2', 'B3', 'C2', 'C3', 'F2', 'F3', 'G2', 'G3']);
+    expect(byKind('glue')).toEqual(['A4', 'D1', 'E4', 'H1']);
+    // The cells the glued cells are pressed onto while folding stay blank.
+    expect(byKind('blank')).toEqual(['B4', 'C1', 'E3', 'H2']);
+  });
+
+  it('orders the back rows E, F, G, H', () => {
+    expect(parseLabel('F1')).toEqual({ side: 'back', row: 1, col: 0 });
+    expect(parseLabel('G4')).toEqual({ side: 'back', row: 2, col: 3 });
+  });
+
+  it('computes quarter rectangles', () => {
+    expect(quarterRect('br', 100)).toEqual({ x: 50, y: 50, size: 50 });
+    expect(quarterRect('tr', 100)).toEqual({ x: 50, y: 0, size: 50 });
+  });
+});

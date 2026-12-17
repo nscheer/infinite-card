@@ -1,0 +1,91 @@
+export type Lang = 'en' | 'de';
+
+const STRINGS = {
+  en: {
+    title: 'Infinite Greeting Card',
+    subtitle: 'Upload four square images and download a double-sided PDF to print, cut and fold.',
+    imagesHeading: '1. Choose four images',
+    imagesHint: 'Drag a card onto another one to swap images.',
+    previewHeading: '2. Preview',
+    downloadHeading: '3. Download',
+    front: 'Front (page 1)',
+    back: 'Back (page 2)',
+    image: 'Image',
+    dropHere: 'Drop an image here or click to choose',
+    choose: 'Choose…',
+    replace: 'Replace…',
+    crop: 'Crop',
+    remove: 'Remove',
+    download: 'Download PDF',
+    generating: 'Creating PDF…',
+    missingImages: 'Add all four images to download the PDF.',
+    ready: 'The PDF has two square pages (19 × 19 cm). Print both sides on one sheet, flipping on the long edge, at actual size or “fit to page”.',
+    cropTitle: 'Crop to square',
+    cropHint: 'Drag to move, scroll or pinch to zoom. The dashed lines show where the image is split into four squares.',
+    zoom: 'Zoom',
+    cancel: 'Cancel',
+    apply: 'Apply',
+    loadError: 'This file could not be read as an image.',
+    pdfError: 'Creating the PDF failed.',
+    privacy: 'Everything happens in your browser. No images are uploaded anywhere.',
+  },
+  de: {
+    title: 'Unendliche Grußkarte',
+    subtitle: 'Lade vier quadratische Bilder hoch und lade ein doppelseitiges PDF zum Drucken, Ausschneiden und Falten herunter.',
+    imagesHeading: '1. Vier Bilder auswählen',
+    imagesHint: 'Ziehe eine Karte auf eine andere, um die Bilder zu tauschen.',
+    previewHeading: '2. Vorschau',
+    downloadHeading: '3. Herunterladen',
+    front: 'Vorderseite (Seite 1)',
+    back: 'Rückseite (Seite 2)',
+    image: 'Bild',
+    dropHere: 'Bild hierher ziehen oder klicken zum Auswählen',
+    choose: 'Auswählen…',
+    replace: 'Ersetzen…',
+    crop: 'Zuschneiden',
+    remove: 'Entfernen',
+    download: 'PDF herunterladen',
+    generating: 'PDF wird erstellt…',
+    missingImages: 'Füge alle vier Bilder hinzu, um das PDF herunterzuladen.',
+    ready: 'Das PDF hat zwei quadratische Seiten (19 × 19 cm). Beidseitig auf ein Blatt drucken, an der langen Kante wenden, in Originalgröße oder „an Seite anpassen“.',
+    cropTitle: 'Quadratisch zuschneiden',
+    cropHint: 'Ziehen zum Verschieben, scrollen oder zwei Finger zum Zoomen. Die gestrichelten Linien zeigen, wo das Bild in vier Quadrate geteilt wird.',
+    zoom: 'Zoom',
+    cancel: 'Abbrechen',
+    apply: 'Übernehmen',
+    loadError: 'Diese Datei konnte nicht als Bild gelesen werden.',
+    pdfError: 'Das PDF konnte nicht erstellt werden.',
+    privacy: 'Alles passiert in deinem Browser. Es werden keine Bilder hochgeladen.',
+  },
+} satisfies Record<Lang, Record<string, string>>;
+
+export type StringKey = keyof (typeof STRINGS)['en'];
+
+let lang: Lang = navigator.language?.toLowerCase().startsWith('de') ? 'de' : 'en';
+const listeners: (() => void)[] = [];
+
+export function t(key: StringKey): string {
+  return STRINGS[lang][key];
+}
+
+export function getLang(): Lang {
+  return lang;
+}
+
+export function setLang(next: Lang): void {
+  lang = next;
+  document.documentElement.lang = next;
+  listeners.forEach((fn) => fn());
+}
+
+export function onLangChange(fn: () => void): void {
+  listeners.push(fn);
+}
+
+/** Fill every element with a data-i18n attribute. */
+export function applyStaticStrings(root: ParentNode = document): void {
+  root.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
+    el.textContent = t(el.dataset.i18n as StringKey);
+  });
+  document.title = t('title');
+}

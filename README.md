@@ -1,0 +1,24 @@
+# Infinite Greeting Card
+
+Browser-only app that turns four square images into a double-sided PDF for an
+infinitely foldable greeting card. See [spec.md](spec.md) for the card layout.
+
+```sh
+npm install
+npm run dev        # development server
+npm run build      # self-contained single file: dist/index.html
+npm test           # unit tests (layout, PDF)
+npm run test:e2e   # browser test: upload, crop, swap, download, check PDF cell colours
+```
+
+The browser test needs Chromium: run `npx playwright install chromium` once, or set
+`PLAYWRIGHT_CHROMIUM_PATH` to an existing Chromium / headless shell binary.
+
+## Code
+
+- `src/layout.ts` — what every grid cell holds; the single source of truth
+- `src/pdf.ts` — PDF generation (pdf-lib), sizes in mm
+- `src/cropper.ts` — square crop dialog
+- `src/preview.ts` — on-screen preview of front and back
+- `src/icons.ts` — scissors and glue icons, shared by preview and PDF
+- `src/main.ts`, `src/i18n.ts` — UI and English/German strings

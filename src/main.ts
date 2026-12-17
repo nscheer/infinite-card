@@ -1,0 +1,206 @@
+import './style.css';
+import { openCropDialog } from './cropper';
+import { applyStaticStrings, getLang, onLangChange, setLang, t, type Lang } from './i18n';
+import { centeredCrop, isSquare, loadImage, quartersAsJpeg, renderCrop, type SlotImage } from './images';
+import { SLOTS, type SlotIndex } from './layout';
+import { buildPdf } from './pdf';
+import { renderSide, SLOT_COLORS } from './preview';
+
+const SLOT_DRAG_TYPE = 'application/x-infinite-card-slot';
+
+const slots: (SlotImage | null)[] = [null, null, null, null];
+let busy = false;
+
+const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
+const slotsEl = $('#slots');
+const frontCanvas = $<HTMLCanvasElement>('#preview-front');
+const backCanvas = $<HTMLCanvasElement>('#preview-back');
+const downloadBtn = $<HTMLButtonElement>('#download');
+const statusEl = $('#download-status');
+const errorEl = $('#error');
+
+function showError(msg: string | null): void {
+  errorEl.textContent = msg ?? '';
+  errorEl.hidden = !msg;
+}
+
+async function setSlotFromFile(i: SlotIndex, file: File): Promise<void> {
+  showError(null);
+  let source: ImageBitmap;
+  try {
+    source = await loadImage(file);
+  } catch {
+    showError(t('loadError'));
+    return;
+  }
+  let crop = centeredCrop(source);
+  if (!isSquare(source)) {
+    const chosen = await openCropDialog(source, crop);
+    if (!chosen) return;
+    crop = chosen;
+  }
+  slots[i] = { name: file.name, source, crop, rendered: renderCrop(source, crop) };
+  update();
+}
+
+async function recrop(i: SlotIndex): Promise<void> {
+  const s = slots[i];
+  if (!s) return;
+  const crop = await openCropDialog(s.source, s.crop);
+  if (!crop) return;
+  slots[i] = { ...s, crop, rendered: renderCrop(s.source, crop) };
+  update();
+}
+
+function swap(a: SlotIndex, b: SlotIndex): void {
+  if (a === b) return;
+  [slots[a], slots[b]] = [slots[b], slots[a]];
+  update();
+}
+
+function pickFile(i: SlotIndex): void {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/*';
+  input.addEventListener('change', () => {
+    const file = input.files?.[0];
+    if (file) void setSlotFromFile(i, file);
+  });
+  input.click();
+}
+
+function button(label: string, onClick: () => void, cls = 'secondary'): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = cls;
+  b.textContent = label;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function renderSlotCard(i: SlotIndex): HTMLElement {
+  const s = slots[i];
+  const card = document.createElement('div');
+  card.className = 'slot' + (s ? ' filled' : '');
+  card.style.setProperty('--slot-color', SLOT_COLORS[i]);
+  card.draggable = !!s;
+
+  const head = document.createElement('div');
+  head.className = 'slot-head';
+  head.innerHTML = `<span class="badge">${i + 1}</span><span class="slot-title"></span>`;
+  head.querySelector('.slot-title')!.textContent = s ? s.name : `${t('image')} ${i + 1}`;
+  card.appendChild(head);
+
+  const thumb = document.createElement('div');
+  thumb.className = 'thumb';
+  if (s) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 320;
+    c.getContext('2d')!.drawImage(s.rendered, 0, 0, 320, 320);
+    thumb.appendChild(c);
+    thumb.title = t('crop');
+    thumb.addEventListener('click', () => void recrop(i));
+  } else {
+    thumb.innerHTML = `<span class="placeholder"></span>`;
+    thumb.querySelector('.placeholder')!.textContent = t('dropHere');
+    thumb.addEventListener('click', () => pickFile(i));
+  }
+  card.appendChild(thumb);
+
+  const actions = document.createElement('div');
+  actions.className = 'actions';
+  actions.appendChild(button(s ? t('replace') : t('choose'), () => pickFile(i), s ? 'secondary' : 'primary'));
+  if (s) {
+    actions.appendChild(button(t('crop'), () => void recrop(i)));
+    actions.appendChild(
+      button(t('remove'), () => {
+        slots[i] = null;
+        update();
+      }, 'secondary danger'),
+    );
+  }
+  card.appendChild(actions);
+
+  // Drag a filled card onto another to swap; drop files to load.
+  card.addEventListener('dragstart', (e) => {
+    e.dataTransfer!.setData(SLOT_DRAG_TYPE, String(i));
+    e.dataTransfer!.effectAllowed = 'move';
+    card.classList.add('dragging');
+  });
+  card.addEventListener('dragend', () => card.classList.remove('dragging'));
+  card.addEventListener('dragover', (e) => {
+    const types = e.dataTransfer?.types ?? [];
+    if (types.includes(SLOT_DRAG_TYPE) || types.includes('Files')) {
+      e.preventDefault();
+      card.classList.add('drop-target');
+    }
+  });
+  card.addEventListener('dragleave', () => card.classList.remove('drop-target'));
+  card.addEventListener('drop', (e) => {
+    e.preventDefault();
+    card.classList.remove('drop-target');
+    const dt = e.dataTransfer!;
+    const from = dt.getData(SLOT_DRAG_TYPE);
+    if (from !== '') {
+      swap(Number(from) as SlotIndex, i);
+    } else if (dt.files[0]) {
+      void setSlotFromFile(i, dt.files[0]);
+    }
+  });
+
+  return card;
+}
+
+function update(): void {
+  slotsEl.replaceChildren(...SLOTS.map(renderSlotCard));
+  renderSide(frontCanvas, 'front', slots);
+  renderSide(backCanvas, 'back', slots);
+  const complete = slots.every(Boolean);
+  downloadBtn.disabled = !complete || busy;
+  downloadBtn.textContent = busy ? t('generating') : t('download');
+  statusEl.textContent = complete ? t('ready') : t('missingImages');
+  document.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.lang === getLang()));
+  });
+}
+
+async function download(): Promise<void> {
+  if (busy || !slots.every(Boolean)) return;
+  busy = true;
+  showError(null);
+  update();
+  try {
+    const quarters = await Promise.all(slots.map((s) => quartersAsJpeg(s!.rendered)));
+    const bytes = await buildPdf(quarters, t('title'));
+    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'infinite-card.pdf';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (err) {
+    console.error(err);
+    showError(t('pdfError'));
+  } finally {
+    busy = false;
+    update();
+  }
+}
+
+downloadBtn.addEventListener('click', () => void download());
+document.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((b) =>
+  b.addEventListener('click', () => setLang(b.dataset.lang as Lang)),
+);
+onLangChange(() => {
+  applyStaticStrings();
+  update();
+});
+window.addEventListener('resize', () => {
+  renderSide(frontCanvas, 'front', slots);
+  renderSide(backCanvas, 'back', slots);
+});
+// Don't navigate away when a file is dropped outside a slot.
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => e.preventDefault());
+
+setLang(getLang());

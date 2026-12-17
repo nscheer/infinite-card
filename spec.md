@@ -1,0 +1,72 @@
+# Infine Greeting Card
+
+## Goal
+
+Goal is to develop a "infinite greeting card" application that runs fully in the browser without a backend.
+The output should be a PDF file that the user can download and print - the PDF is double sided, and both sides have to match.
+
+The printout is then folded (not part of the app), such that a square greeting card is produced, that can be folded infinitely and reveals four different square images consiting of four smaller squares each.
+
+The input is four square images that the user can upload. If the provided image is not square, if can be cut to a square using a simple editor.
+
+## The Greeting Card
+
+The folding markers for the greeting is a square made out of 4x4 squares - called the grid.
+
+From the front the grid's squares numbered like this:
+
+```
+A1|A2|A3|A4
+B1|B2|B3|B4
+C1|C2|C3|C4
+D1|D2|D3|D4
+```
+
+The back is numbered like this:  
+
+```
+E1|E2|E3|E4
+F1|F2|F3|F4
+G1|G2|G3|G4
+H1|H2|H3|H4
+```
+
+The square is flipped horizontally - i.e. the back of A1 is E4, the back of B2 is F3, the back if C3 is G2 and so on.
+
+The four uploded images (named INPUT-1, INPUT-2, INPUT-3 and INPUT-4) are cut in four squares each and placed on the grid as follows:  
+  
+```
+INPUT-1
+A2|A3
+D2|D3
+
+INPUT-2
+F4|F1
+G4|G1
+
+INPUT-3
+H3|H4
+E1|E2
+
+INPUT-4
+A1|C4
+B1|D4
+```
+
+The cells without any elements (B2, B3, C2, C3 on the front and G2, G3, F2, F3 on the back) will be cut away during folding, just place a scissors emoji there.  
+When folding, the user needs to put glue on A4 and D1, then fold the top row down and the bottom row up, halfing the square.  
+Then E4 and H1 will receive glue as well - then folding the left column to the middle and the right column to the middle, so it is a square again.  
+The cells that receive glue should get a glue emoji.
+
+The whole grid should have a thin black outline, as it is printed on a non-square paper (e.g. A4) and needs to be cut.
+
+The PDF has to be put on a two page PDF file such that if printed double sided, the the front and back grid are aligned.
+
+
+## Tech Stack
+The app should run in the browser only, without a backend. All processing has to be done on the client:
+- image upload
+- cut image to a square
+- download
+
+It is ok for the app to have a build process (i.e. be written in typescript and produce a standalone HTML file). Ideally the build process produces a self-contained single HTML file.

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Infinite Greeting Card</title>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1 data-i18n="title"></h1>
+        <p class="subtitle" data-i18n="subtitle"></p>
+      </div>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" data-lang="en">EN</button>
+        <button type="button" data-lang="de">DE</button>
+      </div>
+    </header>
+
+    <main>
+      <section>
+        <h2 data-i18n="imagesHeading"></h2>
+        <p class="hint" data-i18n="imagesHint"></p>
+        <div id="slots" class="slots"></div>
+      </section>
+
+      <section>
+        <h2 data-i18n="previewHeading"></h2>
+        <div class="previews">
+          <figure>
+            <canvas id="preview-front" class="preview"></canvas>
+            <figcaption data-i18n="front"></figcaption>
+          </figure>
+          <figure>
+            <canvas id="preview-back" class="preview"></canvas>
+            <figcaption data-i18n="back"></figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section>
+        <h2 data-i18n="downloadHeading"></h2>
+        <button type="button" id="download" class="primary large" disabled></button>
+        <p id="download-status" class="hint"></p>
+        <p id="error" class="error" role="alert" hidden></p>
+      </section>
+    </main>
+
+    <footer data-i18n="privacy"></footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

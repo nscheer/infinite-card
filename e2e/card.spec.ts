@@ -1,0 +1,151 @@
+import { expect, test, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { QUARTERS, sideCells, type Quarter } from '../src/layout';
+import { CELL_MM, MARGIN_MM, PAGE_MM } from '../src/pdf';
+
+const PDFJS_DIR = path.resolve('node_modules/pdfjs-dist/build');
+const RENDER_SCALE = 1.5;
+
+/** Every quarter of every test image gets its own colour, so each PDF cell can be identified. */
+const hue = (image: number, quarter: Quarter) => (image * 4 + QUARTERS.indexOf(quarter)) * 22.5;
+
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+  const k = (n: number) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return [f(0) * 255, f(8) * 255, f(4) * 255];
+}
+const colorOf = (image: number, quarter: Quarter) => hslToRgb(hue(image, quarter), 0.7, 0.5);
+
+/** PNG with four solid quadrants inside a centred square; anything outside it is black. */
+async function makeImage(page: Page, image: number, w: number, h: number): Promise<Buffer> {
+  const hues = QUARTERS.map((q) => hue(image, q));
+  const dataUrl = await page.evaluate(
+    ([hues, w, h]) => {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const x = c.getContext('2d')!;
+      const s = Math.min(w, h);
+      const ox = (w - s) / 2;
+      const oy = (h - s) / 2;
+      x.fillStyle = '#000';
+      x.fillRect(0, 0, w, h);
+      hues.forEach((hue, i) => {
+        x.fillStyle = `hsl(${hue} 70% 50%)`;
+        x.fillRect(ox + (i % 2) * (s / 2), oy + Math.floor(i / 2) * (s / 2), s / 2, s / 2);
+      });
+      return c.toDataURL('image/png');
+    },
+    [hues, w, h] as const,
+  );
+  return Buffer.from(dataUrl.split(',')[1], 'base64');
+}
+
+async function upload(page: Page, slot: number, name: string, buffer: Buffer): Promise<void> {
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('.slot').nth(slot).locator('.thumb').click();
+  await (await chooser).setFiles({ name, mimeType: 'image/png', buffer });
+}
+
+/** Render both PDF pages with pdf.js and sample one pixel near the top-left of every cell. */
+async function samplePdf(page: Page, pdf: Buffer) {
+  await page.route('**/__pdfjs/*', (route) =>
+    route.fulfill({ path: path.join(PDFJS_DIR, path.basename(new URL(route.request().url()).pathname)), contentType: 'text/javascript' }),
+  );
+  const pxPerMm = (72 / 25.4) * RENDER_SCALE;
+  return page.evaluate(
+    async ({ b64, scale, pxPerMm, margin, cell }) => {
+      const pdfjs = await import(/* @vite-ignore */ `${location.origin}/__pdfjs/pdf.mjs`);
+      pdfjs.GlobalWorkerOptions.workerSrc = `${location.origin}/__pdfjs/pdf.worker.mjs`;
+      const data = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const doc = await pdfjs.getDocument({ data }).promise;
+      const pages: { size: number[]; cells: number[][][] }[] = [];
+      for (let p = 1; p <= doc.numPages; p++) {
+        const pg = await doc.getPage(p);
+        const vp = pg.getViewport({ scale });
+        const c = document.createElement('canvas');
+        c.width = vp.width;
+        c.height = vp.height;
+        const ctx = c.getContext('2d')!;
+        await pg.render({ canvas: c, canvasContext: ctx, viewport: vp }).promise;
+        const cells: number[][][] = [];
+        for (let row = 0; row < 4; row++) {
+          cells.push([]);
+          for (let col = 0; col < 4; col++) {
+            const x = Math.round((margin + (col + 0.15) * cell) * pxPerMm);
+            const y = Math.round((margin + (row + 0.15) * cell) * pxPerMm);
+            cells[row].push([...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)]);
+          }
+        }
+        pages.push({ size: [pg.view[2], pg.view[3]], cells });
+      }
+      return pages;
+    },
+    { b64: pdf.toString('base64'), scale: RENDER_SCALE, pxPerMm, margin: MARGIN_MM, cell: CELL_MM },
+  );
+}
+
+const dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+test('uploads, crops, swaps and downloads a correctly laid out PDF', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+
+  for (let i = 0; i < 4; i++) {
+    const nonSquare = i === 1;
+    await upload(page, i, `test-${i + 1}.png`, await makeImage(page, i, nonSquare ? 1600 : 1200, nonSquare ? 1000 : 1200));
+    if (nonSquare) {
+      // Non-square images open the crop dialog; the default crop is centred.
+      await page.locator('dialog.crop-dialog [data-act=apply]').click();
+    }
+    await expect(page.locator('.slot').nth(i).locator('.thumb canvas')).toBeVisible();
+  }
+
+  // Swap images 1 and 3 by dragging card 1 onto card 3.
+  await page.locator('.slot').nth(0).dragTo(page.locator('.slot').nth(2));
+  await expect(page.locator('.slot-title')).toHaveText(['test-3.png', 'test-2.png', 'test-1.png', 'test-4.png']);
+  const imageInSlot = [2, 1, 0, 3];
+
+  await expect(page.locator('#download')).toBeEnabled();
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#download').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('infinite-card.pdf');
+  const pdf = fs.readFileSync(await download.path());
+
+  const pages = await samplePdf(page, pdf);
+  expect(pages).toHaveLength(2);
+  const pagePt = (PAGE_MM * 72) / 25.4;
+  for (const p of pages) {
+    expect(p.size[0]).toBeCloseTo(pagePt, 2);
+    expect(p.size[1]).toBeCloseTo(pagePt, 2);
+  }
+
+  const allColors = [0, 1, 2, 3].flatMap((img) => QUARTERS.map((q) => ({ img, q, rgb: colorOf(img, q) })));
+  (['front', 'back'] as const).forEach((side, pageIdx) => {
+    for (const cell of sideCells(side)) {
+      const actual = pages[pageIdx].cells[cell.row][cell.col];
+      const c = cell.content;
+      if (c.kind === 'image') {
+        const expected = { img: imageInSlot[c.slot], q: c.quarter };
+        const nearest = allColors.reduce((best, cand) => (dist(cand.rgb, actual) < dist(best.rgb, actual) ? cand : best));
+        expect({ cell: cell.label, img: nearest.img, q: nearest.q }).toEqual({ cell: cell.label, ...expected });
+        expect(dist(nearest.rgb, actual), `${cell.label} colour`).toBeLessThan(30);
+      } else {
+        expect(Math.min(...actual), `${cell.label} should be white`).toBeGreaterThan(245);
+      }
+    }
+  });
+
+  expect(errors).toEqual([]);
+});
+
+test('switches the interface to German', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('[data-lang=de]').click();
+  await expect(page.locator('h1')).toHaveText('Unendliche Grußkarte');
+  await expect(page.locator('#download')).toHaveText('PDF herunterladen');
+});

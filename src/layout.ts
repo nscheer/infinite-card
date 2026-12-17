@@ -1,0 +1,101 @@
+/**
+ * The card layout: every cell of the 4x4 grid on both sides and what it holds.
+ * This is the single source of truth for the PDF and the preview.
+ *
+ * Both grids are described as seen when looking at that side, so the back grid
+ * is mirrored horizontally relative to the front (back of A1 is E4).
+ */
+
+export type Side = 'front' | 'back';
+export type SlotIndex = 0 | 1 | 2 | 3;
+export type Quarter = 'tl' | 'tr' | 'bl' | 'br';
+
+export const SLOTS: readonly SlotIndex[] = [0, 1, 2, 3];
+export const QUARTERS: readonly Quarter[] = ['tl', 'tr', 'bl', 'br'];
+
+export type CellContent =
+  | { kind: 'image'; slot: SlotIndex; quarter: Quarter }
+  | { kind: 'cut' }
+  | { kind: 'glue' }
+  | { kind: 'blank' };
+
+export interface Cell {
+  label: string;
+  side: Side;
+  row: number; // 0..3, top to bottom as seen on that side
+  col: number; // 0..3, left to right as seen on that side
+  content: CellContent;
+}
+
+const ROWS: Record<Side, readonly string[]> = {
+  front: ['A', 'B', 'C', 'D'],
+  back: ['E', 'F', 'G', 'H'],
+};
+
+/** Where the quarters of each input image go: [top-left, top-right, bottom-left, bottom-right]. */
+export const IMAGE_PLACEMENT: Record<SlotIndex, readonly [string, string, string, string]> = {
+  0: ['A2', 'A3', 'D2', 'D3'],
+  1: ['F4', 'F1', 'G4', 'G1'],
+  2: ['H3', 'H4', 'E1', 'E2'],
+  3: ['A1', 'C4', 'B1', 'D4'],
+};
+
+/** Cells that are cut away while folding. */
+export const CUT_CELLS: readonly string[] = ['B2', 'B3', 'C2', 'C3', 'F2', 'F3', 'G2', 'G3'];
+
+/** Cells that receive glue while folding. */
+export const GLUE_CELLS: readonly string[] = ['A4', 'D1', 'E4', 'H1'];
+
+export function parseLabel(label: string): { side: Side; row: number; col: number } {
+  const m = /^([A-H])([1-4])$/.exec(label);
+  if (!m) throw new Error(`Invalid cell label: ${label}`);
+  const letter = m[1];
+  const col = Number(m[2]) - 1;
+  for (const side of ['front', 'back'] as const) {
+    const row = ROWS[side].indexOf(letter);
+    if (row >= 0) return { side, row, col };
+  }
+  throw new Error(`Invalid cell label: ${label}`);
+}
+
+export function labelAt(side: Side, row: number, col: number): string {
+  return `${ROWS[side][row]}${col + 1}`;
+}
+
+/** The cell on the other side of the paper (mirrored horizontally). */
+export function backOf(label: string): string {
+  const { side, row, col } = parseLabel(label);
+  return labelAt(side === 'front' ? 'back' : 'front', row, 3 - col);
+}
+
+export function cellContent(label: string): CellContent {
+  for (const slot of SLOTS) {
+    const idx = IMAGE_PLACEMENT[slot].indexOf(label);
+    if (idx >= 0) return { kind: 'image', slot, quarter: QUARTERS[idx] };
+  }
+  if (CUT_CELLS.includes(label)) return { kind: 'cut' };
+  if (GLUE_CELLS.includes(label)) return { kind: 'glue' };
+  return { kind: 'blank' };
+}
+
+/** All 16 cells of one side, row by row as seen on that side. */
+export function sideCells(side: Side): Cell[] {
+  const cells: Cell[] = [];
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 4; col++) {
+      const label = labelAt(side, row, col);
+      cells.push({ label, side, row, col, content: cellContent(label) });
+    }
+  }
+  return cells;
+}
+
+/** Source rectangle of a quarter within a square image of the given size. */
+export function quarterRect(quarter: Quarter, size: number): { x: number; y: number; size: number } {
+  const half = size / 2;
+  return {
+    x: quarter === 'tr' || quarter === 'br' ? half : 0,
+    y: quarter === 'bl' || quarter === 'br' ? half : 0,
+    size: half,
+  };
+}
