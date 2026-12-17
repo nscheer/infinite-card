@@ -97,7 +97,8 @@ const STRINGS = {
 
 export type StringKey = keyof (typeof STRINGS)['en'];
 
-let lang: Lang = navigator.language?.toLowerCase().startsWith('de') ? 'de' : 'en';
+/** German by default; the EN/DE switch changes it for the current visit. */
+let lang: Lang = 'de';
 const listeners: (() => void)[] = [];
 
 export function t(key: StringKey): string {

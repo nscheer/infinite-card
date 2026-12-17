@@ -21,4 +21,5 @@ The browser test needs Chromium: run `npx playwright install chromium` once, or 
 - `src/cropper.ts` — square crop dialog
 - `src/preview.ts` — on-screen preview of front and back
 - `src/icons.ts` — scissors and glue icons, shared by preview and PDF
-- `src/main.ts`, `src/i18n.ts` — UI and English/German strings
+- `src/main.ts`, `src/i18n.ts` — UI and English/German strings (German is the default)
+- `vite.config.ts` — build, including the build date and commit hash shown at the bottom right of the page

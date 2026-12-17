@@ -260,6 +260,15 @@ footer {
   margin-top: 24px;
 }
 
+/* Build date and commit, lower right of the page */
+.build-info {
+  text-align: right;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  margin: 8px 0 0;
+}
+
 /* Printer alignment */
 .alignment {
   margin-top: 14px;

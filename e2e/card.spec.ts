@@ -134,6 +134,12 @@ async function samplePdf(page: Page, pdf: Buffer) {
   );
 }
 
+/** Open the app and switch to English, the language the tests check. */
+async function openInEnglish(page: Page): Promise<void> {
+  await page.goto('/');
+  await page.locator('[data-lang=en]').click();
+}
+
 const dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 type EdgeSide = 'top' | 'bottom' | 'left' | 'right';
@@ -149,7 +155,7 @@ const NEIGHBOUR: Record<Quarter, Partial<Record<EdgeSide, Quarter>>> = {
 test('uploads, crops, swaps and downloads a correctly laid out PDF', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/');
+  await openInEnglish(page);
 
   for (let i = 0; i < 4; i++) {
     const nonSquare = i === 1;
@@ -231,7 +237,7 @@ test('uploads, crops, swaps and downloads a correctly laid out PDF', async ({ pa
 });
 
 test('downloads a PDF with placeholders for missing images', async ({ page }) => {
-  await page.goto('/');
+  await openInEnglish(page);
   // Only image 2 is supplied; images 1, 3 and 4 become placeholders.
   await upload(page, 1, 'only.png', await makeImage(page, 1, 800, 800));
   await expect(page.locator('#download')).toBeEnabled();
@@ -280,7 +286,7 @@ test('downloads a PDF with placeholders for missing images', async ({ page }) =>
 });
 
 test('downloads a PDF without any images', async ({ page }) => {
-  await page.goto('/');
+  await openInEnglish(page);
   await expect(page.locator('#download')).toBeEnabled();
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#download').click();
@@ -288,7 +294,7 @@ test('downloads a PDF without any images', async ({ page }) => {
 });
 
 test('moves only the back page by the saved printer offset', async ({ page }) => {
-  await page.goto('/');
+  await openInEnglish(page);
   await page.locator('#alignment summary').click();
   await page.locator('#offset-h').fill('2');
   await page.locator('#offset-h').press('Tab');
@@ -297,6 +303,7 @@ test('moves only the back page by the saved printer offset', async ({ page }) =>
 
   // The offset is remembered across visits.
   await page.reload();
+  await page.locator('[data-lang=en]').click();
   await expect(page.locator('#offset-h')).toHaveValue('2');
   await expect(page.locator('#offset-v')).toHaveValue('1');
   await expect(page.locator('#alignment')).toHaveAttribute('open', '');
@@ -368,11 +375,12 @@ test('moves only the back page by the saved printer offset', async ({ page }) =>
   await page.locator('#offset-reset').click();
   await expect(page.locator('#offset-h')).toHaveValue('0');
   await page.reload();
+  await page.locator('[data-lang=en]').click();
   await expect(page.locator('#offset-v')).toHaveValue('0');
 });
 
 test('prints marks, icons, instructions and fold guides in pure black', async ({ page }) => {
-  await page.goto('/');
+  await openInEnglish(page);
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#download').click();
   const pdf = fs.readFileSync(await (await downloadPromise).path());
@@ -437,7 +445,7 @@ async function pasteImage(page: Page, png: Buffer): Promise<void> {
 }
 
 test('pastes images with Ctrl+V into the hovered or next empty card', async ({ page }) => {
-  await page.goto('/');
+  await openInEnglish(page);
   await page.mouse.move(0, 0); // not over any card
   const thumbs = (i: number) => page.locator('.slot').nth(i).locator('.thumb canvas');
 
@@ -464,7 +472,7 @@ test('pastes images with Ctrl+V into the hovered or next empty card', async ({ p
 
 test('pastes an image with the Paste button of a card', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.goto('/');
+  await openInEnglish(page);
   const png = await makeImage(page, 3, 600, 600);
   await page.evaluate(async (b64) => {
     const blob = new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'image/png' });
@@ -476,7 +484,7 @@ test('pastes an image with the Paste button of a card', async ({ page, context }
 });
 
 test('keeps the card height when an image is added, with crop and remove on the image', async ({ page }) => {
-  await page.goto('/');
+  await openInEnglish(page);
   const card = page.locator('.slot').nth(0);
   const before = (await card.boundingBox())!.height;
   const previewTop = (await page.locator('.previews').boundingBox())!.y;
@@ -498,9 +506,19 @@ test('keeps the card height when an image is added, with crop and remove on the 
   expect((await card.boundingBox())!.height).toBe(before);
 });
 
-test('switches the interface to German', async ({ page }) => {
+test('starts in German, switches to English and back', async ({ page }) => {
   await page.goto('/');
-  await page.locator('[data-lang=de]').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await expect(page.locator('h1')).toHaveText('Unendliche Grußkarte');
   await expect(page.locator('#download')).toHaveText('PDF herunterladen');
+  await page.locator('[data-lang=en]').click();
+  await expect(page.locator('h1')).toHaveText('Infinite Greeting Card');
+  await page.locator('[data-lang=de]').click();
+  await expect(page.locator('#download')).toHaveText('PDF herunterladen');
+});
+
+test('shows the build date and commit at the bottom right', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#build-info')).toHaveText(/^Build \d{4}-\d{2}-\d{2} · [0-9a-f]{7,}(-dirty)?$/);
+  await expect(page.locator('#build-info')).toHaveCSS('text-align', 'right');
 });

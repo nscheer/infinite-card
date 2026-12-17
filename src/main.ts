@@ -345,3 +345,5 @@ window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', (e) => e.preventDefault());
 
 setLang(getLang());
+
+document.getElementById('build-info')!.textContent = `Build ${__BUILD_DATE__} · ${__COMMIT__}`;
