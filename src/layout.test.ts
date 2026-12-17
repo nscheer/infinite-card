@@ -39,9 +39,9 @@ describe('layout', () => {
 
   it('places image quarters as seen in the folded card', () => {
     expect(IMAGE_PLACEMENT[0]).toEqual(['A3', 'A2', 'D3', 'D2']);
-    expect(IMAGE_PLACEMENT[1]).toEqual(['F1', 'F4', 'G1', 'G4']);
+    expect(IMAGE_PLACEMENT[1]).toEqual(['C4', 'A1', 'D4', 'B1']);
     expect(IMAGE_PLACEMENT[2]).toEqual(['E1', 'E2', 'H3', 'H4']);
-    expect(IMAGE_PLACEMENT[3]).toEqual(['C4', 'A1', 'D4', 'B1']);
+    expect(IMAGE_PLACEMENT[3]).toEqual(['F1', 'F4', 'G1', 'G4']);
   });
 
   it('rotates only the quarters of image 1 by 180°', () => {

@@ -33,12 +33,15 @@ const ROWS: Record<Side, readonly string[]> = {
   back: ['E', 'F', 'G', 'H'],
 };
 
-/** Where the quarters of each input image go: [top-left, top-right, bottom-left, bottom-right]. */
+/**
+ * Where the quarters of each input image go: [top-left, top-right, bottom-left, bottom-right].
+ * Ordered so that the folded card shows the images in order 1, 2, 3, 4.
+ */
 export const IMAGE_PLACEMENT: Record<SlotIndex, readonly [string, string, string, string]> = {
   0: ['A3', 'A2', 'D3', 'D2'],
-  1: ['F1', 'F4', 'G1', 'G4'],
+  1: ['C4', 'A1', 'D4', 'B1'],
   2: ['E1', 'E2', 'H3', 'H4'],
-  3: ['C4', 'A1', 'D4', 'B1'],
+  3: ['F1', 'F4', 'G1', 'G4'],
 };
 
 /**

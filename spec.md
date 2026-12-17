@@ -41,19 +41,20 @@ A3|A2
 D3|D2
 
 INPUT-2
-F1|F4
-G1|G4
+C4|A1
+D4|B1
 
 INPUT-3
 E1|E2
 H3|H4
 
 INPUT-4
-C4|A1
-D4|B1
+F1|F4
+G1|G4
 ```
 
 Each table shows the image's quarters as they appear in the image (top-left, top-right / bottom-left, bottom-right).
+When the folded card is turned, the images appear in order: INPUT-1, INPUT-2, INPUT-3, INPUT-4.
 All squares from INPUT-1 are rotated by 180° in the output, because image 1 is seen upside down in the folded card. All other squares are printed upright.
 
 The cells without any elements (B2, B3, C2, C3 on the front and G2, G3, F2, F3 on the back) will be cut away during folding, just place a scissors emoji there.  
