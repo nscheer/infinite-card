@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Browser-only app that turns four images into a double-sided PDF for an infinite
-greeting card. `spec.md` is the specification; `README.md` lists the commands and
+greeting card. `SPEC.md` is the specification; `README.md` lists the commands and
 what each source file does.
 
 ## General procedure
@@ -9,11 +9,11 @@ what each source file does.
 - Ask before committing, and ask again before pushing. Approval for one commit or
   push does not carry over to the next.
 
-## Keep the implementation and spec.md in sync
+## Keep the implementation and SPEC.md in sync
 
-- When a change alters behaviour, layout or output, update `spec.md` in the same change.
-- When `spec.md` changes, update the implementation to match.
-- The grid tables in `spec.md` (cell labels, image placement, cut and glue cells) are
+- When a change alters behaviour, layout or output, update `SPEC.md` in the same change.
+- When `SPEC.md` changes, update the implementation to match.
+- The grid tables in `SPEC.md` (cell labels, image placement, cut and glue cells) are
   mirrored in `src/layout.ts` and checked by `src/layout.test.ts`; change all three together.
 - If the spec and the code disagree, or the spec contradicts itself, point it out and ask
   which is right instead of guessing.

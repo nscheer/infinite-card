@@ -1,7 +1,7 @@
 # Infinite Greeting Card
 
 Browser-only app that turns four square images into a double-sided PDF for an
-infinitely foldable greeting card. See [spec.md](spec.md) for the card layout and [TODO.md](TODO.md) for planned features.
+infinitely foldable greeting card. See [SPEC.md](SPEC.md) for the card layout and [TODO.md](TODO.md) for planned features.
 
 ```sh
 npm install
