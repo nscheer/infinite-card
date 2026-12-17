@@ -18,6 +18,15 @@ what each source file does.
 - If the spec and the code disagree, or the spec contradicts itself, point it out and ask
   which is right instead of guessing.
 
+## Keep TODO.md up to date
+
+`TODO.md` lists planned features and known issues.
+
+- Check `TODO.md` when starting a task, and when finishing one.
+- When a feature or fix from `TODO.md` has been implemented, remove its entry in the same change.
+- When you suggest a feature, or the user mentions one, that is not being built right away,
+  ask whether it should be added to `TODO.md`.
+
 ## Run all tests before committing
 
 Before every commit, run all of these and only commit when they pass:
