@@ -1,7 +1,7 @@
 import { glueLayout, type GlueTexts } from './glue';
 import { GLUE, INK, SCISSORS, drawIconCanvas, quarterArrow } from './icons';
 import type { SlotImage } from './images';
-import { quarterRect, sideCells, type Side } from './layout';
+import { isUpsideDown, quarterRect, sideCells, type Side } from './layout';
 import { CELL_MM, ICON_MM } from './pdf';
 import { placeholderFontSize, placeholderLayout, SLOT_COLORS } from './placeholder';
 
@@ -32,6 +32,13 @@ export function renderSide(
     const x = c.col * cell;
     const y = c.row * cell;
     const content = c.content;
+    ctx.save();
+    if (isUpsideDown(content)) {
+      // Rotate everything drawn in this cell by 180° around its centre.
+      ctx.translate(x + cell / 2, y + cell / 2);
+      ctx.rotate(Math.PI);
+      ctx.translate(-(x + cell / 2), -(y + cell / 2));
+    }
     if (content.kind === 'image') {
       const img = slots[content.slot];
       if (img) {
@@ -59,20 +66,14 @@ export function renderSide(
         ctx.font = font(size);
         return ctx.measureText(s).width;
       });
-      ctx.save();
-      if (content.upsideDown) {
-        ctx.translate(x + cell / 2, y + cell / 2);
-        ctx.rotate(Math.PI);
-        ctx.translate(-(x + cell / 2), -(y + cell / 2));
-      }
       drawIconCanvas(ctx, GLUE, x + l.iconX, y + l.iconY, l.iconSize);
       ctx.font = font(l.fontSize);
       ctx.fillStyle = INK;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
       for (const line of l.lines) ctx.fillText(line.text, x + line.x, y + line.y);
-      ctx.restore();
     }
+    ctx.restore();
   }
 
   // Faint cell grid and labels (preview only).

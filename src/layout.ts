@@ -15,7 +15,7 @@ export const SLOTS: readonly SlotIndex[] = [0, 1, 2, 3];
 export const QUARTERS: readonly Quarter[] = ['tl', 'tr', 'bl', 'br'];
 
 export type CellContent =
-  | { kind: 'image'; slot: SlotIndex; quarter: Quarter }
+  | { kind: 'image'; slot: SlotIndex; quarter: Quarter; upsideDown: boolean }
   | { kind: 'cut' }
   | { kind: 'glue'; fold: FoldDirection; upsideDown: boolean }
   | { kind: 'blank' };
@@ -35,11 +35,17 @@ const ROWS: Record<Side, readonly string[]> = {
 
 /** Where the quarters of each input image go: [top-left, top-right, bottom-left, bottom-right]. */
 export const IMAGE_PLACEMENT: Record<SlotIndex, readonly [string, string, string, string]> = {
-  0: ['A2', 'A3', 'D2', 'D3'],
-  1: ['F4', 'F1', 'G4', 'G1'],
-  2: ['H3', 'H4', 'E1', 'E2'],
-  3: ['A1', 'C4', 'B1', 'D4'],
+  0: ['A3', 'A2', 'D3', 'D2'],
+  1: ['F1', 'F4', 'G1', 'G4'],
+  2: ['E1', 'E2', 'H3', 'H4'],
+  3: ['C4', 'A1', 'D4', 'B1'],
 };
+
+/**
+ * Images whose quarters are printed rotated by 180°, because they are seen
+ * upside down in the folded card.
+ */
+export const IMAGE_UPSIDE_DOWN: Record<SlotIndex, boolean> = { 0: true, 1: false, 2: false, 3: false };
 
 /** Cells that are cut away while folding. */
 export const CUT_CELLS: readonly string[] = ['B2', 'B3', 'C2', 'C3', 'F2', 'F3', 'G2', 'G3'];
@@ -87,12 +93,17 @@ export function backOf(label: string): string {
 export function cellContent(label: string): CellContent {
   for (const slot of SLOTS) {
     const idx = IMAGE_PLACEMENT[slot].indexOf(label);
-    if (idx >= 0) return { kind: 'image', slot, quarter: QUARTERS[idx] };
+    if (idx >= 0) return { kind: 'image', slot, quarter: QUARTERS[idx], upsideDown: IMAGE_UPSIDE_DOWN[slot] };
   }
   if (CUT_CELLS.includes(label)) return { kind: 'cut' };
   const glue = GLUE_CELLS[label];
   if (glue) return { kind: 'glue', ...glue };
   return { kind: 'blank' };
+}
+
+/** Whether a cell's content is printed rotated by 180°. */
+export function isUpsideDown(content: CellContent): boolean {
+  return (content.kind === 'image' || content.kind === 'glue') && content.upsideDown;
 }
 
 /** All 16 cells of one side, row by row as seen on that side. */

@@ -37,6 +37,21 @@ describe('layout', () => {
     expect(cellContent('H1')).toEqual({ kind: 'glue', fold: 'left', upsideDown: true });
   });
 
+  it('places image quarters as seen in the folded card', () => {
+    expect(IMAGE_PLACEMENT[0]).toEqual(['A3', 'A2', 'D3', 'D2']);
+    expect(IMAGE_PLACEMENT[1]).toEqual(['F1', 'F4', 'G1', 'G4']);
+    expect(IMAGE_PLACEMENT[2]).toEqual(['E1', 'E2', 'H3', 'H4']);
+    expect(IMAGE_PLACEMENT[3]).toEqual(['C4', 'A1', 'D4', 'B1']);
+  });
+
+  it('rotates only the quarters of image 1 by 180°', () => {
+    for (const slot of SLOTS) {
+      for (const label of IMAGE_PLACEMENT[slot]) {
+        expect(cellContent(label)).toMatchObject({ kind: 'image', slot, upsideDown: slot === 0 });
+      }
+    }
+  });
+
   it('orders the back rows E, F, G, H', () => {
     expect(parseLabel('F1')).toEqual({ side: 'back', row: 1, col: 0 });
     expect(parseLabel('G4')).toEqual({ side: 'back', row: 2, col: 3 });

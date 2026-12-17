@@ -13,7 +13,7 @@ import {
 import { GLUE_TEXTS_EN, glueLayout, type GlueTexts } from './glue';
 import { GLUE, ICON_SIZE, INK, quarterArrow, SCISSORS, type Icon } from './icons';
 import { placeholderFontSize, placeholderLayout, SLOT_COLORS } from './placeholder';
-import { sideCells, SLOTS, type GlueCell, type Quarter, type Side, type SlotIndex } from './layout';
+import { isUpsideDown, sideCells, SLOTS, type Quarter, type Side, type SlotIndex } from './layout';
 
 export const GRID_MM = 180;
 export const MARGIN_MM = 5;
@@ -89,24 +89,18 @@ function drawPlaceholder(page: PDFPage, font: PDFFont, slot: SlotIndex, quarter:
   drawIcon(page, quarterArrow(quarter, color), xMm + mm(l.arrowX), topMm + mm(l.arrowY), mm(l.arrowSize));
 }
 
-/** Glue icon with the folding instruction below it; rotated by 180° for upside-down cells. */
-function drawGlue(page: PDFPage, font: PDFFont, glue: GlueCell, text: string, xMm: number, topMm: number): void {
+/** Glue icon with the folding instruction below it. */
+function drawGlue(page: PDFPage, font: PDFFont, text: string, xMm: number, topMm: number): void {
   const cell = pt(CELL_MM);
   const left = pt(xMm);
   const top = pt(PAGE_MM - topMm);
   const l = glueLayout(cell, text, (s, size) => font.widthOfTextAtSize(s, size));
 
-  if (glue.upsideDown) {
-    const cx = left + cell / 2;
-    const cy = top - cell / 2;
-    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(-1, 0, 0, -1, 2 * cx, 2 * cy));
-  }
   const mm = (p: number) => p / PT_PER_MM;
   drawIcon(page, GLUE, xMm + mm(l.iconX), topMm + mm(l.iconY), mm(l.iconSize));
   for (const line of l.lines) {
     page.drawText(line.text, { x: left + line.x, y: top - line.y, size: l.fontSize, font, color: hexToRgb(INK) });
   }
-  if (glue.upsideDown) page.pushOperators(popGraphicsState());
 }
 
 interface Fonts {
@@ -125,6 +119,13 @@ function drawSide(
     const xMm = MARGIN_MM + cell.col * CELL_MM;
     const topMm = MARGIN_MM + cell.row * CELL_MM;
     const c = cell.content;
+    const upsideDown = isUpsideDown(c);
+    if (upsideDown) {
+      // Rotate everything drawn in this cell by 180° around its centre.
+      const cx = pt(xMm + CELL_MM / 2);
+      const cy = pt(PAGE_MM - topMm - CELL_MM / 2);
+      page.pushOperators(pushGraphicsState(), concatTransformationMatrix(-1, 0, 0, -1, 2 * cx, 2 * cy));
+    }
     if (c.kind === 'image') {
       const img = images.get(c.slot)?.[c.quarter];
       if (img) {
@@ -141,8 +142,9 @@ function drawSide(
       const inset = (CELL_MM - ICON_MM) / 2;
       drawIcon(page, SCISSORS, xMm + inset, topMm + inset, ICON_MM);
     } else if (c.kind === 'glue') {
-      drawGlue(page, fonts.regular, c, glueTexts[c.fold], xMm, topMm);
+      drawGlue(page, fonts.regular, glueTexts[c.fold], xMm, topMm);
     }
+    if (upsideDown) page.pushOperators(popGraphicsState());
   }
 
   page.drawRectangle({

@@ -18,7 +18,11 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
 }
 const colorOf = (image: number, quarter: Quarter) => hslToRgb(hue(image, quarter), 0.7, 0.5);
 
-/** PNG with four solid quadrants inside a centred square; anything outside it is black. */
+/**
+ * PNG with four solid quadrants inside a centred square; anything outside it is black.
+ * Each quadrant has a black mark in its top-left corner, so the PDF test can tell
+ * whether a cell is printed upright or rotated by 180°.
+ */
 async function makeImage(page: Page, image: number, w: number, h: number): Promise<Buffer> {
   const hues = QUARTERS.map((q) => hue(image, q));
   const dataUrl = await page.evaluate(
@@ -33,8 +37,12 @@ async function makeImage(page: Page, image: number, w: number, h: number): Promi
       x.fillStyle = '#000';
       x.fillRect(0, 0, w, h);
       hues.forEach((hue, i) => {
+        const qx = ox + (i % 2) * (s / 2);
+        const qy = oy + Math.floor(i / 2) * (s / 2);
         x.fillStyle = `hsl(${hue} 70% 50%)`;
-        x.fillRect(ox + (i % 2) * (s / 2), oy + Math.floor(i / 2) * (s / 2), s / 2, s / 2);
+        x.fillRect(qx, qy, s / 2, s / 2);
+        x.fillStyle = '#000';
+        x.fillRect(qx, qy, s / 8, s / 8);
       });
       return c.toDataURL('image/png');
     },
@@ -49,7 +57,7 @@ async function upload(page: Page, slot: number, name: string, buffer: Buffer): P
   await (await chooser).setFiles({ name, mimeType: 'image/png', buffer });
 }
 
-/** Render both PDF pages with pdf.js and sample one pixel near the top-left of every cell. */
+/** Render both PDF pages with pdf.js and sample two pixels in every cell: near its top-left and bottom-right corner. */
 /** Serve pdf.js from node_modules under /__pdfjs/ so pages can import it. */
 async function routePdfjs(page: Page): Promise<void> {
   await page.route('**/__pdfjs/*', (route) =>
@@ -66,7 +74,7 @@ async function samplePdf(page: Page, pdf: Buffer) {
       pdfjs.GlobalWorkerOptions.workerSrc = `${location.origin}/__pdfjs/pdf.worker.mjs`;
       const data = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
       const doc = await pdfjs.getDocument({ data }).promise;
-      const pages: { size: number[]; cells: number[][][] }[] = [];
+      const pages: { size: number[]; cells: { tl: number[]; br: number[] }[][] }[] = [];
       for (let p = 1; p <= doc.numPages; p++) {
         const pg = await doc.getPage(p);
         const vp = pg.getViewport({ scale });
@@ -75,13 +83,16 @@ async function samplePdf(page: Page, pdf: Buffer) {
         c.height = vp.height;
         const ctx = c.getContext('2d')!;
         await pg.render({ canvas: c, canvasContext: ctx, viewport: vp }).promise;
-        const cells: number[][][] = [];
+        const sample = (row: number, col: number, f: number) => {
+          const x = Math.round((margin + (col + f) * cell) * pxPerMm);
+          const y = Math.round((margin + (row + f) * cell) * pxPerMm);
+          return [...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)];
+        };
+        const cells: { tl: number[]; br: number[] }[][] = [];
         for (let row = 0; row < 4; row++) {
           cells.push([]);
           for (let col = 0; col < 4; col++) {
-            const x = Math.round((margin + (col + 0.15) * cell) * pxPerMm);
-            const y = Math.round((margin + (row + 0.15) * cell) * pxPerMm);
-            cells[row].push([...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)]);
+            cells[row].push({ tl: sample(row, col, 0.1), br: sample(row, col, 0.9) });
           }
         }
         pages.push({ size: [pg.view[2], pg.view[3]], cells });
@@ -132,15 +143,18 @@ test('uploads, crops, swaps and downloads a correctly laid out PDF', async ({ pa
   const allColors = [0, 1, 2, 3].flatMap((img) => QUARTERS.map((q) => ({ img, q, rgb: colorOf(img, q) })));
   (['front', 'back'] as const).forEach((side, pageIdx) => {
     for (const cell of sideCells(side)) {
-      const actual = pages[pageIdx].cells[cell.row][cell.col];
+      const { tl, br } = pages[pageIdx].cells[cell.row][cell.col];
       const c = cell.content;
       if (c.kind === 'image') {
+        // The corner mark is top-left for upright cells and bottom-right for rotated ones.
+        const [mark, actual] = c.upsideDown ? [br, tl] : [tl, br];
+        expect(Math.max(...mark), `${cell.label} corner mark`).toBeLessThan(40);
         const expected = { img: imageInSlot[c.slot], q: c.quarter };
         const nearest = allColors.reduce((best, cand) => (dist(cand.rgb, actual) < dist(best.rgb, actual) ? cand : best));
         expect({ cell: cell.label, img: nearest.img, q: nearest.q }).toEqual({ cell: cell.label, ...expected });
         expect(dist(nearest.rgb, actual), `${cell.label} colour`).toBeLessThan(30);
       } else {
-        expect(Math.min(...actual), `${cell.label} should be white`).toBeGreaterThan(245);
+        expect(Math.min(...tl, ...br), `${cell.label} should be white`).toBeGreaterThan(245);
       }
     }
   });
