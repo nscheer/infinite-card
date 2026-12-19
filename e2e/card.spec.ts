@@ -457,7 +457,8 @@ test('pastes images with Ctrl+V into the hovered or next empty card', async ({ p
   await expect(thumbs(2)).toHaveCount(0);
 });
 
-test('pastes an image with the Paste button of a card', async ({ page, context }) => {
+test('pastes an image with the Paste button of a card', async ({ page, context, browserName }) => {
+  test.skip(browserName === 'webkit', "Playwright's WebKit on Linux reads back an empty clipboard item");
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openInEnglish(page);
   const png = await makeImage(page, 3, 600, 600);
@@ -625,4 +626,10 @@ test('shows the build date and commit at the bottom right', async ({ page }) => 
   await page.goto('/');
   await expect(page.locator('#build-info')).toHaveText(/^Build \d{4}-\d{2}-\d{2} · [0-9a-f]{7,}(-dirty)?$/);
   await expect(page.locator('#build-info')).toHaveCSS('text-align', 'right');
+});
+
+test('links to the source code', async ({ page }) => {
+  await page.goto('/');
+  const link = page.getByRole('link', { name: 'Quellcode auf GitHub' });
+  await expect(link).toHaveAttribute('href', 'https://github.com/nscheer/infinite-card');
 });

@@ -283,6 +283,13 @@ footer {
   margin-top: 24px;
 }
 
+footer p {
+  margin: 0 0 6px;
+}
+footer a {
+  color: inherit;
+}
+
 /* Build date and commit, lower right of the page */
 .build-info {
   text-align: right;
