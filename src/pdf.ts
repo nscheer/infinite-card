@@ -40,7 +40,7 @@ const pt = (mm: number) => mm * PT_PER_MM;
  * JPEG (or PNG) bytes of the four quarters of one input image. Each quarter carries
  * BLEED_MM of extra image on every side (see images.ts): the neighbouring part of the
  * picture where it continues, a mirror image beyond the picture's outer border. Only
- * the sides on the outer edge of the grid are shown.
+ * the sides on the outer edge of the front grid are shown.
  */
 export type QuarterImages = Record<Quarter, Uint8Array>;
 
@@ -205,8 +205,8 @@ interface SideTexts {
 
 /**
  * Black cutting outline around the grid, on the back only. Its inner side lies exactly
- * on the grid edge, so cutting the line away keeps the whole grid. It is drawn over the
- * bleed, which continues underneath.
+ * on the grid edge, so cutting the line away keeps the whole grid. Outside it the paper
+ * stays white (no bleed on the back), so the line is easy to follow.
  */
 function drawOutline(page: PDFPage): void {
   const half = OUTLINE_MM / 2;
@@ -274,11 +274,15 @@ function drawSide(
     if (c.kind === 'image') {
       const img = images.get(c.slot)?.[c.quarter];
       if (img) {
-        // Outer edges of the grid, in page orientation; swapped inside a rotated cell.
-        const edge = { top: cell.row === 0, bottom: cell.row === 3, left: cell.col === 0, right: cell.col === 3 };
-        const bleed = upsideDown
-          ? { top: edge.bottom, bottom: edge.top, left: edge.right, right: edge.left }
-          : edge;
+        // Bleed on the outer edges of the grid, on the front only: the back is cut exactly
+        // along its outline. (Rotated cells are all on the back, so no sides need swapping.)
+        const front = side === 'front';
+        const bleed = {
+          top: front && cell.row === 0,
+          bottom: front && cell.row === 3,
+          left: front && cell.col === 0,
+          right: front && cell.col === 3,
+        };
         drawQuarter(page, img, xMm, topMm, bleed);
       } else {
         drawPlaceholder(page, fonts.bold, c.slot, c.quarter, xMm, topMm);

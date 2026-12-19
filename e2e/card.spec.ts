@@ -142,16 +142,6 @@ async function openInEnglish(page: Page): Promise<void> {
 
 const dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-type EdgeSide = 'top' | 'bottom' | 'left' | 'right';
-const OPPOSITE: Record<EdgeSide, EdgeSide> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
-/** The quarter on the other side of a quarter's edge, if the picture continues there. */
-const NEIGHBOUR: Record<Quarter, Partial<Record<EdgeSide, Quarter>>> = {
-  tl: { right: 'tr', bottom: 'bl' },
-  tr: { left: 'tl', bottom: 'br' },
-  bl: { right: 'br', top: 'tl' },
-  br: { left: 'bl', top: 'tr' },
-};
-
 test('uploads, crops, swaps and downloads a correctly laid out PDF', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -210,18 +200,15 @@ test('uploads, crops, swaps and downloads a correctly laid out PDF', async ({ pa
     }
   });
 
-  // Bleed: outside an image cell on the outer edge, the picture continues: with the
-  // neighbouring quarter where the picture goes on, mirrored at its outer border.
-  // Outside other cells, white.
+  // Bleed: outside an image cell on the front's outer edge, the image continues (mirrored).
+  // Outside other cells, and everywhere on the back, white.
   (['front', 'back'] as const).forEach((side, pageIdx) => {
     const cells = sideCells(side);
     for (const e of pages[pageIdx].edges) {
       const cell = cells.find((c) => c.row === e.row && c.col === e.col)!;
       const c = cell.content;
-      if (c.kind === 'image') {
-        const quarterSide = c.upsideDown ? OPPOSITE[e.side] : e.side;
-        const q = NEIGHBOUR[c.quarter][quarterSide] ?? c.quarter;
-        expect(dist(colorOf(imageInSlot[c.slot], q), e.rgb), `${cell.label} ${e.side} bleed`).toBeLessThan(30);
+      if (side === 'front' && c.kind === 'image') {
+        expect(dist(colorOf(imageInSlot[c.slot], c.quarter), e.rgb), `${cell.label} ${e.side} bleed`).toBeLessThan(30);
       } else {
         expect(Math.min(...e.rgb), `${cell.label} has no bleed`).toBeGreaterThan(245);
       }
