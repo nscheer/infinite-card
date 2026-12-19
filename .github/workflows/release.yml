@@ -1,0 +1,39 @@
+name: Release
+
+# Publishes a GitHub release with the notes from CHANGELOG.md for every version tag.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to publish, e.g. v1.0.0
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag matches package.json
+        if: github.event_name == 'push'
+        run: test "$TAG" = "v$(jq -r .version package.json)"
+      - name: Take the notes for this version from CHANGELOG.md
+        run: |
+          awk -v tag="$TAG" '/^## /{on=($2==tag);next} on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || echo "Internal changes only." > notes.md
+      - name: Publish the release
+        run: gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md

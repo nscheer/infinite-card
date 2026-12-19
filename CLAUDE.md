@@ -9,6 +9,18 @@ what each source file does.
 - Ask before committing, and ask again before pushing. Approval for one commit or
   push does not carry over to the next.
 
+## Commit messages
+
+Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `type(optional scope): description`.
+
+- `feat` (new feature), `fix` (bug fix) and `perf` appear in `CHANGELOG.md` and the release notes.
+  Write their description for users of the app, not for developers.
+- `docs`, `test`, `ci`, `build`, `refactor`, `style` and `chore` don't appear.
+- Mark breaking changes (the printed card changes, so old instructions or printer calibration
+  no longer fit) with `!` and a `BREAKING CHANGE:` footer.
+- Put unrelated changes in separate commits, so each gets its own changelog entry.
+- Release with `npm version` (see `README.md`): `feat` means minor, `fix` patch, breaking major.
+
 ## Keep the implementation and SPEC.md in sync
 
 - When a change alters behaviour, layout or output, update `SPEC.md` in the same change.
