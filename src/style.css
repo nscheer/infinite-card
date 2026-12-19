@@ -286,7 +286,8 @@ footer {
 footer p {
   margin: 0 0 6px;
 }
-footer a {
+footer a,
+.build-info a {
   color: inherit;
 }
 

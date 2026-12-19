@@ -448,4 +448,10 @@ window.addEventListener('drop', (e) => e.preventDefault());
 
 setLang(getLang());
 
-document.getElementById('build-info')!.textContent = `v${__VERSION__} · ${__COMMIT__} · ${__BUILD_DATE__}`;
+// The version links to its release notes.
+const versionLink = document.createElement('a');
+versionLink.href = `https://github.com/nscheer/infinite-card/releases/tag/v${__VERSION__}`;
+versionLink.target = '_blank';
+versionLink.rel = 'noopener';
+versionLink.textContent = `v${__VERSION__}`;
+document.getElementById('build-info')!.append(versionLink, ` · ${__COMMIT__} · ${__BUILD_DATE__}`);
