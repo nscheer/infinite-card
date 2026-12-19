@@ -210,6 +210,29 @@ button.large {
   height: 100%;
   display: block;
 }
+.thumb.loading {
+  cursor: progress;
+}
+.thumb.loading .placeholder {
+  animation: pulse 1.2s ease-in-out infinite alternate;
+}
+@keyframes pulse {
+  to {
+    opacity: 0.4;
+  }
+}
+
+/* In the page but invisible; opened through the cards. */
+.file-input {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .placeholder {
   color: var(--muted);
   text-align: center;

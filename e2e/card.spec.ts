@@ -493,6 +493,64 @@ test('keeps the card height when an image is added, with crop and remove on the 
   expect((await card.boundingBox())!.height).toBe(before);
 });
 
+test('keeps the file inputs in the page and accepts the same file twice', async ({ page }) => {
+  await openInEnglish(page);
+  const png = await makeImage(page, 0, 600, 600);
+  const card = page.locator('.slot').nth(1);
+  for (let round = 0; round < 2; round++) {
+    const chooser = page.waitForEvent('filechooser');
+    await card.locator('.thumb').click();
+    const input = (await chooser).element();
+    // iOS can drop an input outside the page; a leftover value would hide a repeated choice.
+    expect(await input.evaluate((el) => [el.isConnected, (el as HTMLInputElement).value])).toEqual([true, '']);
+    await (await chooser).setFiles({ name: 'same.png', mimeType: 'image/png', buffer: png });
+    await expect(card.locator('.thumb canvas')).toBeVisible();
+    expect(await input.evaluate((el) => el.isConnected)).toBe(true);
+    await card.getByRole('button', { name: 'Remove' }).click();
+    await expect(card.locator('.thumb canvas')).toHaveCount(0);
+  }
+});
+
+test('shows a loading state and scales large photos down', async ({ page }) => {
+  // Hold back decoding until released, and record every bitmap.
+  await page.addInitScript(() => {
+    const w = window as unknown as { release: () => void; bitmaps: { size: number; bitmap: ImageBitmap }[] };
+    const gate = new Promise<void>((resolve) => (w.release = resolve));
+    const original = window.createImageBitmap.bind(window) as (...args: unknown[]) => Promise<ImageBitmap>;
+    w.bitmaps = [];
+    window.createImageBitmap = (async (...args: unknown[]) => {
+      await gate;
+      const bitmap = await original(...args);
+      w.bitmaps.push({ size: bitmap.width * bitmap.height, bitmap });
+      return bitmap;
+    }) as typeof window.createImageBitmap;
+  });
+  await openInEnglish(page);
+  const card = page.locator('.slot').nth(0);
+  const before = (await card.boundingBox())!.height;
+  await upload(page, 0, 'photo.png', await makeImage(page, 0, 5712, 4284));
+  await expect(card.locator('.thumb')).toHaveText('Loading…');
+  await expect(page.locator('#download')).toBeDisabled();
+  expect((await card.boundingBox())!.height).toBe(before);
+
+  await page.evaluate(() => (window as unknown as { release: () => void }).release());
+  await page.locator('dialog.crop-dialog [data-act=apply]').click();
+  await expect(card.locator('.thumb canvas')).toBeVisible();
+  await expect(page.locator('#download')).toBeEnabled();
+
+  // The full-size bitmap is freed (closed bitmaps have size 0), the small one is kept until removal.
+  const state = () =>
+    page.evaluate(() =>
+      (window as unknown as { bitmaps: { size: number; bitmap: ImageBitmap }[] }).bitmaps.map((b) => [b.size, b.bitmap.width > 0]),
+    );
+  const [full, kept] = await state();
+  expect(full).toEqual([5712 * 4284, false]);
+  expect(kept[0]).toBeLessThanOrEqual(7_000_000);
+  expect(kept[1]).toBe(true);
+  await card.getByRole('button', { name: 'Remove' }).click();
+  expect((await state())[1][1]).toBe(false);
+});
+
 test('starts in German, switches to English and back', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');

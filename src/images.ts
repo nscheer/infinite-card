@@ -21,8 +21,38 @@ export interface SlotImage {
 export const RENDER_SIZE = 1064;
 const JPEG_QUALITY = 0.92;
 
+/**
+ * Images are kept in memory with at most this many pixels (about 3000 x 2300, 28 MB).
+ * Full-size phone photos take 100-200 MB each, too much for a page on a phone.
+ * Limiting the area rather than the long side keeps panoramas sharp enough to print.
+ */
+export const MAX_SOURCE_PIXELS = 7_000_000;
+
+/** The size to keep an image at: unchanged if small enough, else scaled down to the limit. */
+export function sourceSize(width: number, height: number): { width: number; height: number } {
+  const scale = Math.min(1, Math.sqrt(MAX_SOURCE_PIXELS / (width * height)));
+  if (scale === 1) return { width, height };
+  return { width: Math.max(1, Math.floor(width * scale)), height: Math.max(1, Math.floor(height * scale)) };
+}
+
+/** Decode an image, scaled down if it is very large. Call close() on the result when done. */
 export async function loadImage(file: Blob): Promise<ImageBitmap> {
-  return createImageBitmap(file, { imageOrientation: 'from-image' });
+  const full = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const { width, height } = sourceSize(full.width, full.height);
+  if (width === full.width && height === full.height) return full;
+  const canvas = document.createElement('canvas');
+  try {
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d')!;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(full, 0, 0, width, height);
+    full.close();
+    return await createImageBitmap(canvas);
+  } finally {
+    full.close();
+    canvas.width = canvas.height = 0; // frees the canvas memory right away in Safari
+  }
 }
 
 export function isSquare(img: ImageBitmap): boolean {

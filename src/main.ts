@@ -15,6 +15,10 @@ const SLOT_DRAG_TYPE = 'application/x-infinite-card-slot';
 const slots: (SlotImage | null)[] = [null, null, null, null];
 let busy = false;
 
+/** Slots whose image is being read, with the id of the latest load: a newer one wins. */
+const loading = new Map<SlotIndex, number>();
+let lastLoadId = 0;
+
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 const slotsEl = $('#slots');
 const frontCanvas = $<HTMLCanvasElement>('#preview-front');
@@ -85,19 +89,35 @@ async function setSlotFromFile(i: SlotIndex, file: File): Promise<void> {
 /** Load an image (file or clipboard) into a slot; non-square images open the crop dialog. */
 async function setSlotFromBlob(i: SlotIndex, blob: Blob, name: string): Promise<void> {
   showError(null);
-  let source: ImageBitmap;
+  const loadId = ++lastLoadId;
+  loading.set(i, loadId);
+  update();
+  let source: ImageBitmap | null = null;
   try {
     source = await loadImage(blob);
   } catch {
+    // Reported below, unless a newer load has replaced this one.
+  }
+  if (loading.get(i) !== loadId) {
+    source?.close();
+    return;
+  }
+  loading.delete(i);
+  update();
+  if (!source) {
     showError(t('loadError'));
     return;
   }
   let crop = centeredCrop(source);
   if (!isSquare(source)) {
     const chosen = await openCropDialog(source, crop);
-    if (!chosen) return;
+    if (!chosen) {
+      source.close();
+      return;
+    }
     crop = chosen;
   }
+  slots[i]?.source.close();
   slots[i] = { name, source, crop, rendered: renderCrop(source, crop) };
   update();
 }
@@ -112,20 +132,34 @@ async function recrop(i: SlotIndex): Promise<void> {
 }
 
 function swap(a: SlotIndex, b: SlotIndex): void {
-  if (a === b) return;
+  if (a === b || loading.has(a) || loading.has(b)) return; // a loading image would overwrite the swapped one
   [slots[a], slots[b]] = [slots[b], slots[a]];
   update();
 }
 
-function pickFile(i: SlotIndex): void {
+/**
+ * One file input per slot, kept in the page for good. Safari on iOS can discard an input
+ * that is not part of the page while the photo picker is open; its change event then
+ * never arrives and the chosen photo is lost.
+ */
+const fileInputs = SLOTS.map((i) => {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = 'image/*';
+  input.className = 'file-input';
+  input.tabIndex = -1;
+  input.setAttribute('aria-hidden', 'true');
   input.addEventListener('change', () => {
     const file = input.files?.[0];
     if (file) void setSlotFromFile(i, file);
   });
-  input.click();
+  document.body.appendChild(input);
+  return input;
+});
+
+function pickFile(i: SlotIndex): void {
+  fileInputs[i].value = ''; // so choosing the same file again also fires a change event
+  fileInputs[i].click();
 }
 
 function button(label: string, onClick: () => void, cls = 'secondary'): HTMLButtonElement {
@@ -164,7 +198,7 @@ async function pasteFromClipboard(i: SlotIndex): Promise<void> {
 function pasteTarget(): SlotIndex | null {
   const hovered = slotsEl.querySelector<HTMLElement>('.slot:hover');
   if (hovered) return Number(hovered.dataset.slot) as SlotIndex;
-  const empty = slots.findIndex((s) => !s);
+  const empty = slots.findIndex((s, i) => !s && !loading.has(i as SlotIndex));
   return empty >= 0 ? (empty as SlotIndex) : null;
 }
 
@@ -209,6 +243,7 @@ function thumbTools(i: SlotIndex): HTMLElement {
   tools.append(
     tool('crop', t('crop'), CROP_ICON, () => void recrop(i)),
     tool('remove', t('remove'), REMOVE_ICON, () => {
+      slots[i]?.source.close();
       slots[i] = null;
       update();
     }),
@@ -218,11 +253,12 @@ function thumbTools(i: SlotIndex): HTMLElement {
 
 function renderSlotCard(i: SlotIndex): HTMLElement {
   const s = slots[i];
+  const isLoading = loading.has(i);
   const card = document.createElement('div');
   card.className = 'slot' + (s ? ' filled' : '');
   card.dataset.slot = String(i);
   card.style.setProperty('--slot-color', SLOT_COLORS[i]);
-  card.draggable = !!s;
+  card.draggable = !!s && !isLoading;
 
   const head = document.createElement('div');
   head.className = 'slot-head';
@@ -232,7 +268,11 @@ function renderSlotCard(i: SlotIndex): HTMLElement {
 
   const thumb = document.createElement('div');
   thumb.className = 'thumb';
-  if (s) {
+  if (isLoading) {
+    thumb.classList.add('loading');
+    thumb.innerHTML = `<span class="placeholder" role="status"></span>`;
+    thumb.querySelector('.placeholder')!.textContent = t('loading');
+  } else if (s) {
     const c = document.createElement('canvas');
     c.width = c.height = 320;
     c.getContext('2d')!.drawImage(s.rendered, 0, 0, 320, 320);
@@ -287,7 +327,7 @@ function renderSlotCard(i: SlotIndex): HTMLElement {
 function update(): void {
   slotsEl.replaceChildren(...SLOTS.map(renderSlotCard));
   renderPreviews();
-  downloadBtn.disabled = busy;
+  downloadBtn.disabled = busy || loading.size > 0;
   downloadBtn.textContent = busy ? t('generating') : t('download');
   statusEl.textContent = slots.every(Boolean) ? t('ready') : `${t('ready')} ${t('missingImages')}`;
   document.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((b) => {

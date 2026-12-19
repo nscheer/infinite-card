@@ -9,6 +9,8 @@ The printout is then folded (not part of the app), such that a square greeting c
 
 The input is four square images that the user can upload. If the provided image is not square, if can be cut to a square using a simple editor.
 
+Very large images (more than 7 megapixels, e.g. phone photos) are scaled down when loaded, so that four of them fit into a phone's memory. While an image is being read, its card shows "Loading…" and the download is disabled.
+
 Images can also be pasted from the clipboard, either with Ctrl+V / ⌘V anywhere on the page (into the card under the mouse pointer, otherwise the first empty card; the card under the pointer is highlighted with a border in its colour) or with a Paste button on each card. Pasted images that are not square open the same crop editor as uploaded files.
 
 ## The Greeting Card
