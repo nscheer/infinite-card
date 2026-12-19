@@ -95,6 +95,8 @@ The grid is printed on non-square paper (e.g. A4) and needs to be cut out. The p
 - Front: no cutting guides. Its edge images (1 and 4) touch the grid edge only with their outer border, so a slightly misaligned back just shows a little more or less of that border. A line on the front would stay visible along the edge if the back is printed slightly off.
 - Bleed: on the front only, image squares on the outer edge of the grid extend 3 mm beyond it, filled with a mirror image of the picture's edge. The cut follows the line on the back, so if the two sides are printed slightly off, the front still shows image instead of a white strip. Glue and blank cells have no bleed. The back has no bleed: its images end at the inner side of the outline, and the paper outside the line stays white, so the line is easy to see.
 
+On computers the PDF is downloaded. On phones and tablets that can share files, the button opens the system's share sheet with the PDF instead (print, save, send). If the browser requires another tap for that, the button says so; if sharing is not possible, the PDF is downloaded.
+
 The PDF has to be put on a two page PDF file such that if printed double sided, the the front and back grid are aligned.
 
 ## Printer alignment

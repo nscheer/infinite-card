@@ -551,6 +551,63 @@ test('shows a loading state and scales large photos down', async ({ page }) => {
   expect((await state())[1][1]).toBe(false);
 });
 
+/** Pretend to be a phone whose share sheet fails with the given errors, one per call (null: works). */
+async function fakeShare(page: Page, results: (string | null)[]): Promise<void> {
+  await page.addInitScript((results) => {
+    const w = window as unknown as { shared: unknown[] };
+    w.shared = [];
+    const matchMedia = window.matchMedia.bind(window);
+    window.matchMedia = (q) => (q === '(pointer: coarse)' ? ({ matches: true } as MediaQueryList) : matchMedia(q));
+    navigator.canShare = () => true;
+    navigator.share = async (data) => {
+      const file = data!.files![0];
+      const head = new TextDecoder().decode((await file.arrayBuffer()).slice(0, 5));
+      w.shared.push({ keys: Object.keys(data!), name: file.name, type: file.type, head });
+      const error = results.shift();
+      if (error) throw new DOMException('', error);
+    };
+  }, results);
+}
+const shared = (page: Page) => page.evaluate(() => (window as unknown as { shared: unknown[] }).shared);
+const SHARED_PDF = { keys: ['files'], name: 'infinite-card.pdf', type: 'application/pdf', head: '%PDF-' };
+
+test('shares only the PDF file on phones, and closing the share sheet is no error', async ({ page }) => {
+  await fakeShare(page, [null, 'AbortError']);
+  let downloads = 0;
+  page.on('download', () => downloads++);
+  await openInEnglish(page);
+  const btn = page.locator('#download');
+  for (const count of [1, 2]) {
+    await expect(btn).toHaveText('Save or print PDF');
+    await btn.click();
+    await expect.poll(async () => (await shared(page)).length).toBe(count);
+  }
+  expect(await shared(page)).toEqual([SHARED_PDF, SHARED_PDF]);
+  await expect(btn).toHaveText('Save or print PDF');
+  await expect(page.locator('#error')).toBeHidden();
+  expect(downloads).toBe(0);
+});
+
+test('asks for another tap if sharing is refused, then falls back to a download', async ({ page }) => {
+  await fakeShare(page, ['NotAllowedError', 'NotAllowedError', 'NotAllowedError']);
+  await openInEnglish(page);
+  const btn = page.locator('#download');
+  await btn.click();
+  await expect(btn).toHaveText('PDF ready – tap to share');
+  // Changing the card discards the finished PDF.
+  await page.locator('.alignment summary').click();
+  await page.locator('#offset-h').fill('1');
+  await page.locator('#offset-h').blur();
+  await expect(btn).toHaveText('Save or print PDF');
+
+  await btn.click();
+  await expect(btn).toHaveText('PDF ready – tap to share');
+  const download = page.waitForEvent('download');
+  await btn.click();
+  expect((await download).suggestedFilename()).toBe('infinite-card.pdf');
+  await expect(btn).toHaveText('Save or print PDF');
+});
+
 test('starts in German, switches to English and back', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');

@@ -52,6 +52,9 @@ function saveOffset(o: BackOffset): void {
 
 let backOffset = loadOffset();
 
+/** A finished PDF the browser would not share without another tap (see sharePdf). */
+let pendingPdf: File | null = null;
+
 function showOffset(): void {
   offsetH.value = String(backOffset.h);
   offsetV.value = String(backOffset.v);
@@ -61,6 +64,8 @@ function setOffset(o: BackOffset): void {
   backOffset = clampOffset(o);
   saveOffset(backOffset);
   showOffset();
+  pendingPdf = null; // made with the old offset
+  updateDownloadButton();
 }
 
 function glueTexts(): GlueTexts {
@@ -324,20 +329,79 @@ function renderSlotCard(i: SlotIndex): HTMLElement {
   return card;
 }
 
+function updateDownloadButton(): void {
+  downloadBtn.disabled = busy || loading.size > 0;
+  downloadBtn.textContent = busy
+    ? t('generating')
+    : pendingPdf
+      ? t('tapToShare')
+      : t(canSharePdf ? 'sharePdf' : 'download');
+}
+
 function update(): void {
+  pendingPdf = null; // images or language may have changed
   slotsEl.replaceChildren(...SLOTS.map(renderSlotCard));
   renderPreviews();
-  downloadBtn.disabled = busy || loading.size > 0;
-  downloadBtn.textContent = busy ? t('generating') : t('download');
+  updateDownloadButton();
   statusEl.textContent = slots.every(Boolean) ? t('ready') : `${t('ready')} ${t('missingImages')}`;
   document.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.lang === getLang()));
   });
 }
 
+const PDF_NAME = 'infinite-card.pdf';
+const PDF_TYPE = 'application/pdf';
+
+/**
+ * Phones and tablets open the share sheet (print, save, send) instead of downloading:
+ * Safari on iOS only shows a preview of a downloaded blob. Computers keep the download,
+ * even where the browser could share files.
+ */
+const canSharePdf =
+  matchMedia('(pointer: coarse)').matches &&
+  !!navigator.canShare?.({ files: [new File([], PDF_NAME, { type: PDF_TYPE })] });
+
+function savePdf(file: File): void {
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/**
+ * Open the share sheet with the PDF only (a title or URL would be shared as an extra item).
+ * Browsers allow this only shortly after a tap. If creating the PDF took too long, keep it
+ * and let the button ask for another tap; if that is refused too, download it.
+ */
+async function sharePdf(file: File, retry: boolean): Promise<void> {
+  try {
+    await navigator.share({ files: [file] });
+  } catch (err) {
+    const name = err instanceof Error ? err.name : '';
+    // AbortError: closed without choosing anything. InvalidStateError: the sheet is already open.
+    if (name === 'AbortError' || name === 'InvalidStateError') return;
+    if (name === 'NotAllowedError' && !retry) {
+      pendingPdf = file;
+      updateDownloadButton();
+      return;
+    }
+    savePdf(file);
+  }
+}
+
 async function download(): Promise<void> {
   if (busy) return;
+  if (pendingPdf) {
+    const file = pendingPdf;
+    pendingPdf = null;
+    updateDownloadButton();
+    await sharePdf(file, true);
+    return;
+  }
   busy = true;
+  let file: File | null = null;
   showError(null);
   update();
   try {
@@ -348,12 +412,7 @@ async function download(): Promise<void> {
       centreTexts: centreTexts(),
       backOffset,
     });
-    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'infinite-card.pdf';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    file = new File([bytes as BlobPart], PDF_NAME, { type: PDF_TYPE });
   } catch (err) {
     console.error(err);
     showError(t('pdfError'));
@@ -361,6 +420,9 @@ async function download(): Promise<void> {
     busy = false;
     update();
   }
+  if (!file) return;
+  if (canSharePdf) await sharePdf(file, false);
+  else savePdf(file);
 }
 
 downloadBtn.addEventListener('click', () => void download());
