@@ -622,9 +622,11 @@ test('starts in German, switches to English and back', async ({ page }) => {
   await expect(page.locator('#download')).toHaveText('PDF herunterladen');
 });
 
-test('shows the build date and commit at the bottom right', async ({ page }) => {
+test('shows the version, commit and build date at the bottom right', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#build-info')).toHaveText(/^Build \d{4}-\d{2}-\d{2} · [0-9a-f]{7,}(-dirty)?$/);
+  await expect(page.locator('#build-info')).toHaveText(/^v\d+\.\d+\.\d+ · [0-9a-f]{7,}(-dirty)? · \d{4}-\d{2}-\d{2}$/);
+  const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+  await expect(page.locator('#build-info')).toContainText(`v${version} `);
   await expect(page.locator('#build-info')).toHaveCSS('text-align', 'right');
 });
 

@@ -2,6 +2,7 @@
 import { execSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import pkg from './package.json' with { type: 'json' };
 
 /** Short hash of the checked-out commit, with "-dirty" if there are uncommitted changes. */
 function commitHash(): string {
@@ -17,6 +18,7 @@ function commitHash(): string {
 export default defineConfig({
   plugins: [viteSingleFile()],
   define: {
+    __VERSION__: JSON.stringify(pkg.version),
     __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
     __COMMIT__: JSON.stringify(commitHash()),
   },

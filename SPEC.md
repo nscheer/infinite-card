@@ -123,4 +123,4 @@ The app should run in the browser only, without a backend. All processing has to
 
 It is ok for the app to have a build process (i.e. be written in typescript and produce a standalone HTML file). Ideally the build process produces a self-contained single HTML file.
 
-The bottom of the page links to the source code on GitHub and shows the build date and commit.
+The bottom of the page links to the source code on GitHub and shows the version, commit and build date, e.g. `v1.0.1 · 04f394b · 2026-12-19`.

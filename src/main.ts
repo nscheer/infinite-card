@@ -448,4 +448,4 @@ window.addEventListener('drop', (e) => e.preventDefault());
 
 setLang(getLang());
 
-document.getElementById('build-info')!.textContent = `Build ${__BUILD_DATE__} · ${__COMMIT__}`;
+document.getElementById('build-info')!.textContent = `v${__VERSION__} · ${__COMMIT__} · ${__BUILD_DATE__}`;

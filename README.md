@@ -22,7 +22,24 @@ The browser test needs Chromium: run `npx playwright install chromium` once, or 
 - `src/preview.ts` — on-screen preview of front and back
 - `src/icons.ts` — scissors and glue icons, shared by preview and PDF
 - `src/main.ts`, `src/i18n.ts` — UI and English/German strings (German is the default)
-- `vite.config.ts` — build, including the build date and commit hash shown at the bottom right of the page
+- `vite.config.ts` — build, including the version, commit hash and build date shown at the bottom right of the page
 
 GitHub Actions (`.github/workflows/test.yml`) runs the build and all tests, in Chromium and WebKit,
 on every push to `main` and every pull request, except for changes to Markdown files only.
+
+## Releases
+
+The version in `package.json` follows [semantic versioning](https://semver.org):
+
+- **Major:** the printed card changes, so old instructions or printer calibration no longer fit.
+- **Minor:** a new feature.
+- **Patch:** a bug fix or small tweak.
+
+```sh
+npm version patch        # or minor / major: runs all tests, updates the version, commits and tags
+git push --follow-tags
+```
+
+## License
+
+[MIT](LICENSE)
