@@ -40,7 +40,8 @@ npm version patch        # or minor / major: runs all tests, updates the version
 git push --follow-tags
 ```
 
-The tag starts `.github/workflows/release.yml`, which runs the tests and publishes a GitHub release.
+The tag starts `.github/workflows/release.yml`, which runs the tests and publishes a GitHub release
+with the built page attached as `infinite-card.html`.
 Its notes come from `CHANGELOG.md`, which `cliff.toml` generates from the commit messages. These follow
 [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `feat`, `fix`, `perf` and breaking
 changes appear in the changelog, other types don't.

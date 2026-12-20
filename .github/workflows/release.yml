@@ -1,6 +1,7 @@
 name: Release
 
-# Publishes a GitHub release with the notes from CHANGELOG.md for every version tag.
+# Publishes a GitHub release for every version tag: the notes from CHANGELOG.md and the built page.
+# Started by hand for an existing release, it only replaces the attached page.
 on:
   push:
     tags: ['v*']
@@ -28,12 +29,29 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
       - name: Check that the tag matches package.json
-        if: github.event_name == 'push'
         run: test "$TAG" = "v$(jq -r .version package.json)"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Build the page
+        run: |
+          npm run build
+          cp dist/index.html "$RUNNER_TEMP/infinite-card.html"
+          # The page must show this release, built from a clean checkout.
+          grep -qF "$(git rev-parse --short HEAD)" dist/index.html
+          if grep -qF "$(git rev-parse --short HEAD)-dirty" dist/index.html; then exit 1; fi
       - name: Take the notes for this version from CHANGELOG.md
         run: |
-          awk -v tag="$TAG" '/^## /{on=($2==tag);next} on' CHANGELOG.md > notes.md
-          grep -q '[^[:space:]]' notes.md || echo "Internal changes only." > notes.md
-      - name: Publish the release
-        run: gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md
+          awk -v tag="$TAG" '/^## /{on=($2==tag);next} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || echo "Internal changes only." > "$RUNNER_TEMP/notes.md"
+      - name: Publish the release with the built page
+        run: |
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+          gh release upload "$TAG" "$RUNNER_TEMP/infinite-card.html" --clobber
