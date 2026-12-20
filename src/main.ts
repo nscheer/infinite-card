@@ -21,6 +21,7 @@ import { startFoldingGuide } from './folding-guide';
 import { buildPdf } from './pdf';
 import { SLOT_COLORS } from './placeholder';
 import { renderSide } from './preview';
+import { followSystemTheme, getTheme, toggleTheme } from './theme';
 
 const DEFAULT_COLOR = COLORS[1];
 const SLOT_DRAG_TYPE = 'application/x-infinite-card-slot';
@@ -516,8 +517,19 @@ if (backOffset.h !== 0 || backOffset.v !== 0) $<HTMLDetailsElement>('#alignment'
 document.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((b) =>
   b.addEventListener('click', () => setLang(b.dataset.lang as Lang)),
 );
+const themeBtn = $('#theme');
+function labelThemeButton(): void {
+  themeBtn.title = t(getTheme() === 'dark' ? 'toLight' : 'toDark');
+  themeBtn.setAttribute('aria-label', themeBtn.title);
+}
+themeBtn.addEventListener('click', () => {
+  toggleTheme();
+  labelThemeButton();
+});
+followSystemTheme(labelThemeButton);
 onLangChange(() => {
   applyStaticStrings();
+  labelThemeButton();
   labelStepButtons();
   foldingGuide.translate();
   showOffset(); // the decimal separator depends on the language

@@ -920,3 +920,35 @@ test('links to the source code', async ({ page }) => {
   const link = page.getByRole('link', { name: 'Quellcode auf GitHub' });
   await expect(link).toHaveAttribute('href', 'https://github.com/nscheer/infinite-card');
 });
+
+test('follows the device between light and dark mode until another one is chosen', async ({ page }) => {
+  const background = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  const light = 'rgb(246, 244, 240)';
+  const dark = 'rgb(26, 25, 23)';
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openInEnglish(page);
+  expect(await background()).toBe(dark);
+
+  // Nothing chosen yet: changes of the device apply at once.
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect.poll(background).toBe(light);
+
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+  await expect(page.getByRole('button', { name: 'Switch to light mode' })).toBeVisible();
+  expect(await background()).toBe(dark);
+  await page.reload();
+  expect(await background()).toBe(dark);
+
+  // Back to the device's setting: the page follows it again.
+  await page.locator('#theme').click();
+  expect(await background()).toBe(light);
+  await page.reload();
+  expect(await background()).toBe(light);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(background).toBe(dark);
+
+  // A chosen light mode stays, whatever the device does.
+  await page.locator('#theme').click();
+  await page.reload();
+  expect(await background()).toBe(light);
+});

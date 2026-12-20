@@ -8,6 +8,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Infinite Greeting Card</title>
+    <script>
+      // Before the page is drawn, so that it does not flash in the wrong theme. See src/theme.ts.
+      (() => {
+        let theme = null;
+        try {
+          theme = localStorage.getItem('infinite-card.theme');
+        } catch {}
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
   </head>
   <body>
     <header>
@@ -15,9 +28,15 @@
         <h1 data-i18n="title"></h1>
         <p class="subtitle" data-i18n="subtitle"></p>
       </div>
-      <div class="lang-switch" role="group" aria-label="Language">
-        <button type="button" data-lang="de">DE</button>
-        <button type="button" data-lang="en">EN</button>
+      <div class="page-tools">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" data-lang="de">DE</button>
+          <button type="button" data-lang="en">EN</button>
+        </div>
+        <button type="button" id="theme" class="theme-switch">
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        </button>
       </div>
     </header>
 

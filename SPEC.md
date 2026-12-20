@@ -143,6 +143,10 @@ The paper shows the user's own images (or the placeholders) and the same instruc
 
 The animation does not start by itself: at first, it shows a still picture of the finished card, half open with image 1, with a large play button. Playing starts with step 1 and ends with the endless turning. Choosing a step in the list plays only that step and then pauses, so that the user can fold along; for step 6, that is one round of all four images. The play button continues from there. The animation can also be moved with a slider, and rests while it is off screen. Dragging turns the card, which swings back when released. If the browser has no WebGL, only the list of steps is shown.
 
+## Light and dark mode
+A button in the upper right, next to the language, switches between light and dark mode. By default, the page follows the setting of the device, also when that changes while the page is open. A choice that differs from the device is saved in the browser and restored on the next visit; switching back follows the device again.
+The previews stay white in dark mode, because they show the printed paper. The PDF does not depend on the mode.
+
 ## Tech Stack
 The app should run in the browser only, without a backend. All processing has to be done on the client:
 - image upload, by file or by pasting from the clipboard

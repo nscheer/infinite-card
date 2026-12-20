@@ -3,6 +3,8 @@ export type Lang = 'en' | 'de';
 const STRINGS = {
   en: {
     title: 'Infinite Greeting Card',
+    toDark: 'Switch to dark mode',
+    toLight: 'Switch to light mode',
     subtitle: 'Upload four square images and download a double-sided PDF to print, cut and fold.',
     imagesHeading: '1. Choose four images',
     imagesHint:
@@ -88,6 +90,8 @@ const STRINGS = {
   },
   de: {
     title: 'Unendliche Grußkarte',
+    toDark: 'Zum dunklen Design wechseln',
+    toLight: 'Zum hellen Design wechseln',
     subtitle: 'Lade vier quadratische Bilder hoch und lade ein doppelseitiges PDF zum Drucken, Ausschneiden und Falten herunter.',
     imagesHeading: '1. Vier Bilder auswählen',
     imagesHint:

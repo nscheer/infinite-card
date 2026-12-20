@@ -6,11 +6,37 @@
   --border: #ddd8cf;
   --accent: #2f6fb0;
   --danger: #b03a3a;
+  --accent-hover: #285f97;
+  --border-hover: #b9b2a5;
+  --overlay: rgba(255, 255, 255, 0.92); /* buttons and notes on an image */
+  --stripe-1: #faf8f5;
+  --stripe-2: #f1eee8;
+  --dashes: #c8c1b4;
+  --stage: radial-gradient(circle at 50% 40%, #fbf9f5, #ddd5c7);
+  color-scheme: light;
   --radius: 10px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
   line-height: 1.45;
+}
+/* Set by the script in index.html and src/theme.ts. The previews stay white: they show paper. */
+:root[data-theme='dark'] {
+  --bg: #1a1917;
+  --card: #262421;
+  --text: #ece8e1;
+  --muted: #aba499;
+  --border: #45413b;
+  --accent: #3877b8;
+  --danger: #f08a85;
+  --accent-hover: #4484c6;
+  --border-hover: #6d675e;
+  --overlay: rgba(38, 36, 33, 0.92);
+  --stripe-1: #2b2926;
+  --stripe-2: #312e2a;
+  --dashes: #5d574e;
+  --stage: radial-gradient(circle at 50% 40%, #6a645a, #3b3732);
+  color-scheme: dark;
 }
 
 * {
@@ -29,6 +55,23 @@ header {
   align-items: flex-start;
   gap: 16px;
   margin-bottom: 8px;
+}
+/* On phones, the subtitle gets the full width below the title and the buttons. */
+@media (max-width: 600px) {
+  header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+  }
+  header > div:first-child {
+    display: contents;
+  }
+  .page-tools {
+    grid-area: 1 / 2;
+  }
+  .subtitle {
+    grid-column: 1 / -1;
+  }
 }
 
 h1 {
@@ -61,11 +104,11 @@ button {
   padding: 6px 12px;
   cursor: pointer;
   border: 1px solid var(--border);
-  background: #fff;
+  background: var(--card);
   color: var(--text);
 }
 button:hover:not(:disabled) {
-  border-color: #b9b2a5;
+  border-color: var(--border-hover);
 }
 button:disabled {
   opacity: 0.5;
@@ -77,7 +120,7 @@ button.primary {
   color: #fff;
 }
 button.primary:hover:not(:disabled) {
-  background: #285f97;
+  background: var(--accent-hover);
 }
 button.danger {
   color: var(--danger);
@@ -88,15 +131,34 @@ button.large {
   margin-bottom: 8px;
 }
 
+.page-tools {
+  display: flex;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.theme-switch {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  padding: 0;
+}
+.theme-switch svg {
+  width: 20px;
+  height: 20px;
+}
+/* The button shows what it switches to. */
+:root[data-theme='dark'] .theme-switch .moon,
+:root:not([data-theme='dark']) .theme-switch .sun {
+  display: none;
+}
 .lang-switch {
   display: flex;
   gap: 4px;
-  flex-shrink: 0;
 }
 .lang-switch button[aria-pressed='true'] {
   background: var(--text);
   border-color: var(--text);
-  color: #fff;
+  color: var(--card);
 }
 
 /* Image slots */
@@ -114,7 +176,7 @@ button.large {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  background: #fff;
+  background: var(--card);
   transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 /* The card under the mouse pointer is where Ctrl+V / Cmd+V pastes. */
@@ -165,8 +227,8 @@ button.large {
   cursor: pointer;
   display: grid;
   place-items: center;
-  background: repeating-linear-gradient(45deg, #faf8f5, #faf8f5 10px, #f1eee8 10px, #f1eee8 20px);
-  border: 1px dashed #c8c1b4;
+  background: repeating-linear-gradient(45deg, var(--stripe-1), var(--stripe-1) 10px, var(--stripe-2) 10px, var(--stripe-2) 20px);
+  border: 1px dashed var(--dashes);
   position: relative;
 }
 
@@ -188,7 +250,7 @@ button.large {
   border: none;
   display: grid;
   place-items: center;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--overlay);
   color: var(--text);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
@@ -197,7 +259,7 @@ button.large {
   height: 100%;
 }
 .thumb-tool:hover:not(:disabled) {
-  background: #fff;
+  background: var(--card);
 }
 .thumb-tool.remove {
   margin-left: auto;
@@ -209,7 +271,7 @@ button.large {
   inset: auto 8px 8px;
   padding: 4px 8px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--overlay);
   color: var(--danger);
   font-size: 0.8rem;
   font-weight: 500;
@@ -371,7 +433,7 @@ footer a,
   width: 100%;
   aspect-ratio: 1;
   border-radius: var(--radius);
-  background: radial-gradient(circle at 50% 40%, #fbf9f5, #ddd5c7);
+  background: var(--stage);
   cursor: grab;
   touch-action: pan-y; /* swiping up and down still scrolls the page */
 }
@@ -471,6 +533,8 @@ footer a,
   border-radius: var(--radius);
   padding: 18px 20px;
   max-width: 95vw;
+  background: var(--card);
+  color: var(--text);
 }
 .crop-dialog::backdrop {
   background: rgba(0, 0, 0, 0.6);
