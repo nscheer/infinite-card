@@ -53,7 +53,7 @@ jobs:
       - name: Publish the release with the built page
         run: |
           if ! gh release view "$TAG" > /dev/null 2>&1; then
-            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release create "$TAG" --verify-tag --title "Infinite Card $TAG" --notes-file "$RUNNER_TEMP/notes.md"
           fi
           gh release upload "$TAG" "$RUNNER_TEMP/infinite-card.html" --clobber
 
