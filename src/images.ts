@@ -23,6 +23,8 @@ export interface SlotImage {
 
 /** Each input image covers 2x2 cells of 45 mm, i.e. 90 mm. 90 mm at 300 dpi ≈ 1063 px. */
 export const RENDER_SIZE = 1064;
+/** Below 150 dpi (half of that) a print looks visibly blurry, so the app warns. */
+export const MIN_SHARP_SIZE = RENDER_SIZE / 2;
 const JPEG_QUALITY = 0.92;
 
 /**
@@ -61,6 +63,11 @@ export async function loadImage(file: Blob): Promise<ImageBitmap> {
 
 export function isSquare(img: ImageBitmap): boolean {
   return img.width === img.height;
+}
+
+/** Whether a crop has too few pixels to print sharply. */
+export function isLowResolution(crop: CropRect): boolean {
+  return Math.round(crop.size) < MIN_SHARP_SIZE;
 }
 
 /** Turn a vector clockwise (y points down); negative turns go back. */

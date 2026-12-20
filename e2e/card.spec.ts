@@ -569,6 +569,33 @@ test('turns an image in the crop editor', async ({ page }) => {
   expect(dist(await pixel(120, 180), colorOf(0, QUARTERS[1]))).toBeLessThan(30);
 });
 
+test('warns about images with too few pixels', async ({ page }) => {
+  await openInEnglish(page);
+  const card = page.locator('.slot').nth(0);
+  const note = card.locator('.thumb-note');
+  const before = (await card.boundingBox())!.height;
+  await upload(page, 0, 'small.png', await makeImage(page, 0, 400, 400));
+  await expect(note).toHaveText('Low resolution: may print blurry');
+  await expect(note).toHaveAttribute('title', /400 × 400 pixels/);
+  expect((await card.boundingBox())!.height).toBe(before);
+  await expect(page.locator('#download')).toBeEnabled();
+
+  // A large image is fine until it is zoomed in too far.
+  await upload(page, 1, 'large.png', await makeImage(page, 1, 1200, 1200));
+  const large = page.locator('.slot').nth(1);
+  await expect(large.locator('.thumb canvas')).toBeVisible();
+  await expect(large.locator('.thumb-note')).toHaveCount(0);
+  await large.getByRole('button', { name: 'Crop or rotate' }).click();
+  const dialog = page.locator('dialog.crop-dialog');
+  await expect(dialog.locator('.low-resolution')).toBeEmpty();
+  const height = (await dialog.boundingBox())!.height;
+  await dialog.locator('input[type=range]').fill('4');
+  await expect(dialog.locator('.low-resolution')).toContainText('may print blurry');
+  expect((await dialog.boundingBox())!.height).toBe(height);
+  await dialog.locator('[data-act=apply]').click();
+  await expect(large.locator('.thumb-note')).toBeVisible();
+});
+
 test('keeps the file inputs in the page and accepts the same file twice', async ({ page }) => {
   await openInEnglish(page);
   const png = await makeImage(page, 0, 600, 600);

@@ -4,7 +4,7 @@ import { openCropDialog } from './cropper';
 import type { CentreTexts } from './centre';
 import type { GlueTexts } from './glue';
 import { applyStaticStrings, formatDecimal, getLang, onLangChange, parseDecimal, setLang, t, type Lang } from './i18n';
-import { centeredCrop, isSquare, loadImage, quartersAsJpeg, renderCrop, type SlotImage } from './images';
+import { centeredCrop, isLowResolution, isSquare, loadImage, quartersAsJpeg, renderCrop, type SlotImage } from './images';
 import { SLOTS, type SlotIndex } from './layout';
 import { buildPdf } from './pdf';
 import { SLOT_COLORS } from './placeholder';
@@ -285,6 +285,14 @@ function renderSlotCard(i: SlotIndex): HTMLElement {
     thumb.title = t('cropOrRotate');
     thumb.addEventListener('click', () => void recrop(i));
     thumb.appendChild(thumbTools(i));
+    if (isLowResolution(s.crop)) {
+      const note = document.createElement('span');
+      note.className = 'thumb-note';
+      note.textContent = t('lowResolution');
+      const px = Math.round(s.crop.size);
+      note.title = t('lowResolutionDetails').replaceAll('{px}', String(px));
+      thumb.appendChild(note);
+    }
   } else {
     thumb.innerHTML = `<span class="placeholder"></span>`;
     thumb.querySelector('.placeholder')!.textContent = t('dropHere');

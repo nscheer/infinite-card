@@ -8,9 +8,6 @@ Roughly in order of priority.
   images in order. The current preview only shows the flat print layout.
 - [ ] Text on the images: add a message such as "Happy Birthday" to an image, with a choice of
   position, size and colour.
-- [ ] Warning for low-resolution images: each image is printed at 9 × 9 cm, which needs about
-  1060 × 1060 pixels for 300 dpi. Show a note on the card if the image, or the cropped part of
-  it, is too small to print sharply.
 
 ## Useful additions
 

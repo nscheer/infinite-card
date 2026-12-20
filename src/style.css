@@ -202,6 +202,19 @@ button.large {
 .thumb-tool.remove {
   color: var(--danger);
 }
+/* Warning on the image itself, so the card keeps its height. */
+.thumb-note {
+  position: absolute;
+  inset: auto 8px 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--danger);
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
+}
 .slot.filled .thumb {
   border: none;
 }
@@ -378,6 +391,15 @@ footer a,
 .zoom input {
   flex: 1;
   min-width: 0;
+}
+/* Keeps its height while empty, so the dialog does not jump when zooming. */
+.low-resolution {
+  min-height: 2.6em;
+  margin: 0 auto 8px;
+  max-width: 560px;
+  color: var(--danger);
+  font-size: 0.85rem;
+  line-height: 1.3;
 }
 .dialog-actions {
   display: flex;

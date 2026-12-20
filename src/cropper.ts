@@ -1,5 +1,5 @@
 import { t } from './i18n';
-import { turnContext, turnVector, type CropRect, type Turns } from './images';
+import { isLowResolution, turnContext, turnVector, type CropRect, type Turns } from './images';
 
 const MAX_ZOOM = 8;
 const PAD_RATIO = 0.08; // space around the crop frame, as a fraction of the canvas
@@ -19,6 +19,7 @@ export function openCropDialog(source: ImageBitmap, initial: CropRect): Promise<
       <label class="zoom">${t('zoom')} <input type="range" min="1" max="${MAX_ZOOM}" step="0.01" /></label>
       <button type="button" class="secondary" data-act="rotate" title="${t('rotate')}" aria-label="${t('rotate')}">↻ 90°</button>
     </div>
+    <p class="low-resolution" role="status"></p>
     <div class="dialog-actions">
       <button type="button" class="secondary" data-act="cancel">${t('cancel')}</button>
       <button type="button" class="primary" data-act="apply">${t('apply')}</button>
@@ -27,6 +28,7 @@ export function openCropDialog(source: ImageBitmap, initial: CropRect): Promise<
 
   const canvas = dialog.querySelector('canvas')!;
   const slider = dialog.querySelector<HTMLInputElement>('input[type=range]')!;
+  const warning = dialog.querySelector('.low-resolution')!;
   const ctx = canvas.getContext('2d')!;
 
   const minSide = Math.min(source.width, source.height);
@@ -84,6 +86,8 @@ export function openCropDialog(source: ImageBitmap, initial: CropRect): Promise<
     ctx.setLineDash([]);
 
     slider.value = String(minSide / size);
+    const text = isLowResolution({ x: 0, y: 0, size, turns }) ? t('lowResolutionHint') : '';
+    if (warning.textContent !== text) warning.textContent = text;
   };
 
   const resize = () => {
