@@ -4,6 +4,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.5.0](https://github.com/nscheer/infinite-card/releases/tag/v1.5.0) - 2026-12-20
+
+### Added
+
+- Add an imprint and a privacy declaration ([c46abcc](https://github.com/nscheer/infinite-card/commit/c46abcc49b9198d21c609df1cdc22994078fde47))
+
+  The website now has an imprint and a privacy declaration, both in
+  German. The links are at the bottom of the page.
+
+
+All changes: [v1.4.0...v1.5.0](https://github.com/nscheer/infinite-card/compare/v1.4.0...v1.5.0)
+
+
 ## [1.4.0](https://github.com/nscheer/infinite-card/releases/tag/v1.4.0) - 2026-12-20
 
 ### Added
