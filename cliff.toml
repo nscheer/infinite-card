@@ -10,6 +10,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 """
 # One line per commit, followed by the text of its optional "Changelog:" footer.
 # Tera sorts the groups by name: Added, Changed, Fixed.
+# The last line links to GitHub's list of all commits since the previous version.
 body = """
 {% set number = version | default(value="Unreleased") | trim_start_matches(pat="v") -%}
 ## [{{ number }}](https://github.com/nscheer/infinite-card/releases/tag/v{{ number }}) - {{ timestamp | date(format="%Y-%m-%d") }}
@@ -26,7 +27,9 @@ body = """
 {% endfor -%}
 {% endfor -%}
 {% endfor %}
-
+{% if previous.version -%}
+All changes: [{{ previous.version }}...v{{ number }}](https://github.com/nscheer/infinite-card/compare/{{ previous.version }}...v{{ number }})
+{% endif %}
 """
 trim = false
 

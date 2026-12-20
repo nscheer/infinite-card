@@ -48,7 +48,7 @@ Its notes come from `CHANGELOG.md`, which `cliff.toml` generates from the commit
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 
 - `feat` appears under "Added", `fix` under "Fixed", `perf` and breaking changes under "Changed".
-  Other types don't appear.
+  Other types don't appear, but each entry ends with a link to all changes since the previous version.
 - A `Changelog:` footer in the commit message adds an explanation below the entry.
 - "Deprecated", "Removed" and "Security" have no commit type; add them by hand before pushing.
 
