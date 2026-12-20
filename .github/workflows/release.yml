@@ -1,7 +1,8 @@
 name: Release
 
-# Publishes a GitHub release for every version tag: the notes from CHANGELOG.md and the built page.
-# Started by hand for an existing release, it only replaces the attached page.
+# For every version tag: publishes a GitHub release with the notes from CHANGELOG.md and the
+# built page, then uploads the page to the website. Started by hand for an existing release,
+# it replaces the attached page and puts that version online.
 on:
   push:
     tags: ['v*']
@@ -55,3 +56,28 @@ jobs:
             gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
           fi
           gh release upload "$TAG" "$RUNNER_TEMP/infinite-card.html" --clobber
+
+  deploy:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: website
+      url: https://www.infinite-card.de
+    # Never two uploads at once, and never stop one halfway.
+    concurrency:
+      group: deploy-website
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get the page attached to the release
+        run: gh release download "$TAG" --pattern infinite-card.html --dir "$RUNNER_TEMP"
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Upload it to the website
+        run: deploy/deploy.sh "$RUNNER_TEMP/infinite-card.html"
+        env:
+          SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
+          SFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
+          SFTP_DIR: ${{ vars.SFTP_DIR }}

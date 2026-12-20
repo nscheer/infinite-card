@@ -42,9 +42,22 @@ git push --follow-tags
 
 The tag starts `.github/workflows/release.yml`, which runs the tests and publishes a GitHub release
 with the built page attached as `infinite-card.html`.
+It then uploads that page to https://www.infinite-card.de over SFTP (`deploy/deploy.sh`).
 Its notes come from `CHANGELOG.md`, which `cliff.toml` generates from the commit messages. These follow
 [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `feat`, `fix`, `perf` and breaking
 changes appear in the changelog, other types don't.
+
+### Website login
+
+The upload needs these repository settings on GitHub, under Settings → Secrets and variables → Actions:
+
+- Secrets `SFTP_USERNAME` and `SFTP_PASSWORD`
+- Variable `SFTP_DIR`: the folder on the server that holds the website's `index.html`
+
+`deploy/known_hosts` pins the server's host key. If the hosting company changes the key, the upload
+stops until the file is updated.
+
+To put a version online again, e.g. to undo a release, start the Release workflow by hand with its tag.
 
 ## License
 
