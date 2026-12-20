@@ -47,6 +47,22 @@ Its notes come from `CHANGELOG.md`, which `cliff.toml` generates from the commit
 [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `feat`, `fix`, `perf` and breaking
 changes appear in the changelog, other types don't.
 
+### Reviewing the changelog
+
+`npm run changelog` previews the next entry without changing anything. It covers committed changes
+only, and suggests the next version from the commit types.
+
+After `npm version`, `git show` shows the release commit. To change the entry before pushing, edit
+`CHANGELOG.md`, then update the commit and move the tag to it (here for v1.0.1):
+
+```sh
+git commit --amend --no-edit CHANGELOG.md
+git tag -f -a v1.0.1 -m v1.0.1
+git push --follow-tags
+```
+
+Don't move a tag that has already been pushed.
+
 ### Website login
 
 The upload needs an environment named `website` on GitHub, under Settings → Environments, with:
