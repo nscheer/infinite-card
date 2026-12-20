@@ -4,6 +4,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.1.0](https://github.com/nscheer/infinite-card/releases/tag/v1.1.0) - 2026-12-20
+
+### Added
+
+- Rotate images in the crop editor ([d7fa2a6](https://github.com/nscheer/infinite-card/commit/d7fa2a67df93f1198ff2067ff7fc730861e2bdda))
+
+  Photos and scans that are on their side can now be turned in
+  steps of 90°, with the new button next to the zoom slider.
+
+- Warn when an image has too few pixels to print sharply ([da51d7a](https://github.com/nscheer/infinite-card/commit/da51d7ad66889c7db838fee1b83b8476d936b490))
+
+  A note appears on the image and in the crop editor if the chosen
+  section has fewer than 532 × 532 pixels. The PDF can still be downloaded.
+
+
+All changes: [v1.0.1...v1.1.0](https://github.com/nscheer/infinite-card/compare/v1.0.1...v1.1.0)
+
+
 ## [1.0.1](https://github.com/nscheer/infinite-card/releases/tag/v1.0.1) - 2026-12-20
 
 ### Fixed
