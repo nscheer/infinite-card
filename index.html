@@ -46,14 +46,20 @@
           <summary data-i18n="alignHeading"></summary>
           <p class="hint" data-i18n="alignHint"></p>
           <div class="align-fields">
-            <label>
-              <span data-i18n="alignH"></span>
-              <input type="number" id="offset-h" min="-5" max="5" step="0.5" value="0" /> mm
-            </label>
-            <label>
-              <span data-i18n="alignV"></span>
-              <input type="number" id="offset-v" min="-5" max="5" step="0.5" value="0" /> mm
-            </label>
+            <div class="align-field">
+              <label for="offset-h" data-i18n="alignH"></label>
+              <button type="button" class="secondary step" data-offset="h" data-step="-0.5">−</button>
+              <input type="text" id="offset-h" autocomplete="off" value="0" />
+              <button type="button" class="secondary step" data-offset="h" data-step="0.5">+</button>
+              mm
+            </div>
+            <div class="align-field">
+              <label for="offset-v" data-i18n="alignV"></label>
+              <button type="button" class="secondary step" data-offset="v" data-step="-0.5">−</button>
+              <input type="text" id="offset-v" autocomplete="off" value="0" />
+              <button type="button" class="secondary step" data-offset="v" data-step="0.5">+</button>
+              mm
+            </div>
             <button type="button" id="offset-reset" class="secondary" data-i18n="alignReset"></button>
           </div>
         </details>

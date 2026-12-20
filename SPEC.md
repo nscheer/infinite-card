@@ -112,6 +112,7 @@ All icons, instructions, step numbers and the dotted cross are pure black as wel
 Holding the printed sheet against the light, the user reads on the front where the back lines cross the scales (horizontal: positive means right of 0; vertical: positive means below 0) and enters both values in mm in the app.
 The whole back page (grid, marks and crosshairs) is then moved to cancel the offset; the front page is never moved.
 A later test print shows only the remaining error, which the user adds to the current values. Values are limited to ±5 mm.
+The values are shown with the decimal separator of the chosen language (German "1,5", English "1.5"); both separators are accepted when typing. Buttons and the arrow keys change a value in 0.5 mm steps.
 The offset belongs to the printer, so it is saved in the browser and restored on the next visit; a reset button sets it back to 0.
 
 

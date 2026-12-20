@@ -50,6 +50,8 @@ const STRINGS = {
     alignH: 'Horizontal scale',
     alignV: 'Vertical scale',
     alignReset: 'Reset',
+    decrease: 'decrease',
+    increase: 'increase',
   },
   de: {
     title: 'Unendliche Grußkarte',
@@ -100,6 +102,8 @@ const STRINGS = {
     alignH: 'Waagerechte Skala',
     alignV: 'Senkrechte Skala',
     alignReset: 'Zurücksetzen',
+    decrease: 'verringern',
+    increase: 'erhöhen',
   },
 } satisfies Record<Lang, Record<string, string>>;
 
@@ -125,6 +129,17 @@ export function setLang(next: Lang): void {
 
 export function onLangChange(fn: () => void): void {
   listeners.push(fn);
+}
+
+/** A number with the decimal separator of the current language: "1,5" in German, "1.5" in English. */
+export function formatDecimal(n: number): string {
+  return lang === 'de' ? String(n).replace('.', ',') : String(n);
+}
+
+/** Read a typed number. Accepts comma and point in both languages; NaN if it is not a number. */
+export function parseDecimal(text: string): number {
+  const s = text.trim().replace(',', '.').replace('−', '-');
+  return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : NaN;
 }
 
 /** Fill every element with a data-i18n attribute. */

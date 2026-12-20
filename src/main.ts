@@ -3,7 +3,7 @@ import { clampOffset, NO_OFFSET, type BackOffset } from './alignment';
 import { openCropDialog } from './cropper';
 import type { CentreTexts } from './centre';
 import type { GlueTexts } from './glue';
-import { applyStaticStrings, getLang, onLangChange, setLang, t, type Lang } from './i18n';
+import { applyStaticStrings, formatDecimal, getLang, onLangChange, parseDecimal, setLang, t, type Lang } from './i18n';
 import { centeredCrop, isSquare, loadImage, quartersAsJpeg, renderCrop, type SlotImage } from './images';
 import { SLOTS, type SlotIndex } from './layout';
 import { buildPdf } from './pdf';
@@ -56,8 +56,8 @@ let backOffset = loadOffset();
 let pendingPdf: File | null = null;
 
 function showOffset(): void {
-  offsetH.value = String(backOffset.h);
-  offsetV.value = String(backOffset.v);
+  offsetH.value = formatDecimal(backOffset.h);
+  offsetV.value = formatDecimal(backOffset.v);
 }
 
 function setOffset(o: BackOffset): void {
@@ -426,9 +426,36 @@ async function download(): Promise<void> {
 }
 
 downloadBtn.addEventListener('click', () => void download());
-const readOffset = () => setOffset({ h: offsetH.valueAsNumber, v: offsetV.valueAsNumber });
-offsetH.addEventListener('change', readOffset);
-offsetV.addEventListener('change', readOffset);
+
+// Text fields, because browsers choose the decimal separator of number fields themselves.
+// The − and + buttons and the arrow keys replace a number field's own; phone keyboards may
+// also lack a minus key.
+const OFFSET_STEP_MM = 0.5;
+const offsetInputs = { h: offsetH, v: offsetV };
+const typedOffset = (): BackOffset => ({ h: parseDecimal(offsetH.value), v: parseDecimal(offsetV.value) });
+const stepOffset = (axis: keyof BackOffset, step: number) => {
+  const o = clampOffset(typedOffset());
+  setOffset({ ...o, [axis]: o[axis] + step });
+};
+for (const axis of ['h', 'v'] as const) {
+  const input = offsetInputs[axis];
+  input.addEventListener('change', () => setOffset(typedOffset()));
+  input.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    stepOffset(axis, e.key === 'ArrowUp' ? OFFSET_STEP_MM : -OFFSET_STEP_MM);
+  });
+}
+const stepButtons = document.querySelectorAll<HTMLButtonElement>('[data-offset]');
+stepButtons.forEach((b) =>
+  b.addEventListener('click', () => stepOffset(b.dataset.offset as keyof BackOffset, Number(b.dataset.step))),
+);
+function labelStepButtons(): void {
+  stepButtons.forEach((b) => {
+    const scale = t(b.dataset.offset === 'h' ? 'alignH' : 'alignV');
+    b.setAttribute('aria-label', `${scale}: ${t(Number(b.dataset.step) < 0 ? 'decrease' : 'increase')}`);
+  });
+}
 $('#offset-reset').addEventListener('click', () => setOffset(NO_OFFSET));
 showOffset();
 if (backOffset.h !== 0 || backOffset.v !== 0) $<HTMLDetailsElement>('#alignment').open = true;
@@ -437,6 +464,8 @@ document.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((b) =>
 );
 onLangChange(() => {
   applyStaticStrings();
+  labelStepButtons();
+  showOffset(); // the decimal separator depends on the language
   update();
 });
 window.addEventListener('resize', () => {

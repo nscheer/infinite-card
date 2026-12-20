@@ -320,13 +320,18 @@ footer a,
   align-items: center;
   gap: 10px 22px;
 }
-.align-fields label {
+.align-field {
   display: flex;
   align-items: center;
   gap: 8px;
 }
+.align-fields .step {
+  min-width: 2.2em;
+  padding: 4px 8px;
+}
 .align-fields input {
-  width: 5.5em;
+  width: 4em;
+  text-align: center;
   font: inherit;
   padding: 4px 6px;
   border: 1px solid var(--border);

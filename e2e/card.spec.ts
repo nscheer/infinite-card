@@ -280,6 +280,37 @@ test('downloads a PDF without any images', async ({ page }) => {
   expect((await downloadPromise).suggestedFilename()).toBe('infinite-card.pdf');
 });
 
+test('shows the printer offset with the decimal separator of the language', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#alignment summary').click();
+  const h = page.locator('#offset-h');
+  const v = page.locator('#offset-v');
+
+  // Both separators are accepted; German shows a comma, English a point.
+  await h.fill('1.5');
+  await h.press('Tab');
+  await expect(h).toHaveValue('1,5');
+  await v.fill('-0,3');
+  await v.press('Enter');
+  await expect(v).toHaveValue('-0,3');
+  await page.locator('[data-lang=en]').click();
+  await expect(h).toHaveValue('1.5');
+  await expect(v).toHaveValue('-0.3');
+  await page.locator('[data-lang=de]').click();
+
+  // Buttons and arrow keys change the value in 0.5 mm steps.
+  await page.getByRole('button', { name: 'Waagerechte Skala: erhöhen' }).click();
+  await expect(h).toHaveValue('2');
+  await h.press('ArrowDown');
+  await expect(h).toHaveValue('1,5');
+  await page.getByRole('button', { name: 'Senkrechte Skala: verringern' }).click();
+  await expect(v).toHaveValue('-0,8');
+
+  await page.reload();
+  await expect(h).toHaveValue('1,5');
+  await expect(v).toHaveValue('-0,8');
+});
+
 test('moves only the back page by the saved printer offset', async ({ page }) => {
   await openInEnglish(page);
   await page.locator('#alignment summary').click();
