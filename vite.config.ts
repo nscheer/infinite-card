@@ -1,10 +1,10 @@
 /// <reference types="vitest/config" />
 import { execSync } from 'node:child_process';
-import fs from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
-import lock from './package-lock.json' with { type: 'json' };
 import pkg from './package.json' with { type: 'json' };
+
+const LICENCE_FILE = 'licences.md';
 
 /** Short hash of the checked-out commit, with "-dirty" if there are uncommitted changes. */
 function commitHash(): string {
@@ -18,39 +18,35 @@ function commitHash(): string {
 }
 
 /**
- * The licences of this app and of every library in the page, as a comment at its end.
- * They require their notices to be part of every copy, but minifying removes them.
+ * Moves the licences of the libraries, which Vite collects in a file of their own
+ * (build.license), into a comment at the end of the page: the page is the only file we publish.
  */
-function licences(): Plugin {
-  const licenceOf = (name: string, dir: string) => {
-    const file = fs.readdirSync(dir).find((f) => /^licen[cs]e/i.test(f));
-    if (!file) throw new Error(`No licence file in ${dir}`);
-    return `${name}\n\n${fs.readFileSync(`${dir}/${file}`, 'utf8').trim()}`;
-  };
+function licencesInPage(): Plugin {
   return {
-    name: 'licences',
-    apply: 'build',
-    transformIndexHtml: {
+    name: 'licences-in-page',
+    enforce: 'post',
+    generateBundle: {
       order: 'post',
-      handler(html) {
-        const libraries = Object.entries(lock.packages as Record<string, { version?: string; dev?: boolean }>)
-          .filter(([dir, p]) => dir !== '' && !p.dev)
-          .map(([dir, p]) => licenceOf(`${dir.split('node_modules/').at(-1)} ${p.version}`, dir));
-        const text = [licenceOf(pkg.name, '.'), ...libraries].join(`\n\n${'='.repeat(70)}\n\n`);
+      handler(_options, bundle) {
+        const licences = bundle[LICENCE_FILE];
+        const page = bundle['index.html'];
+        if (licences?.type !== 'asset' || page?.type !== 'asset') throw new Error('Licences or page not found');
+        const text = String(licences.source).trim();
         if (/--!?>/.test(text)) throw new Error('A licence text would end the HTML comment');
-        return html.replace(/<\/html>\s*$/, () => `</html>\n<!--\nLicences\n\n${text}\n-->\n`);
+        page.source = `${String(page.source).trimEnd()}\n<!--\n${text}\n-->\n`;
+        delete bundle[LICENCE_FILE];
       },
     },
   };
 }
 
 export default defineConfig({
-  plugins: [viteSingleFile(), licences()],
+  plugins: [viteSingleFile(), licencesInPage()],
   define: {
     __VERSION__: JSON.stringify(pkg.version),
     __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
     __COMMIT__: JSON.stringify(commitHash()),
   },
-  build: { target: 'es2022' },
+  build: { target: 'es2022', license: { fileName: LICENCE_FILE } },
   test: { include: ['src/**/*.test.ts'] },
 });

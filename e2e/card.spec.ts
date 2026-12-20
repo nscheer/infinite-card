@@ -805,7 +805,7 @@ test('lists the folding steps without WebGL', async ({ page }) => {
 
 test('contains the licences of the libraries', async ({ page }) => {
   const html = await (await page.request.get('/')).text();
-  for (const notice of ['three.js authors', 'Andrew Dillon', 'Nicolai Scheer', 'Permission is hereby granted']) {
+  for (const notice of ['© 2026 Nicolai Scheer', 'three.js authors', 'Andrew Dillon', 'Permission is hereby granted']) {
     expect(html).toContain(notice);
   }
 });
