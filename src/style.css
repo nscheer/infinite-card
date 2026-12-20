@@ -362,14 +362,22 @@ footer a,
   cursor: move;
   border-radius: 6px;
 }
+.crop-tools {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 12px 0;
+}
 .zoom {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 12px 0;
 }
 .zoom input {
   flex: 1;
+  min-width: 0;
 }
 .dialog-actions {
   display: flex;

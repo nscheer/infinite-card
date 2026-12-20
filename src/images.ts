@@ -2,11 +2,15 @@ import { BLEED_MM, CELL_MM } from './geometry';
 import { QUARTERS, quarterRect, type Quarter } from './layout';
 import type { QuarterImages } from './pdf';
 
-/** A square region of the source image, in source pixels. */
+/** Quarter turns clockwise. */
+export type Turns = 0 | 1 | 2 | 3;
+
+/** A square region of the source image, in source pixels, and how far to turn it. */
 export interface CropRect {
   x: number;
   y: number;
   size: number;
+  turns: Turns;
 }
 
 export interface SlotImage {
@@ -59,9 +63,30 @@ export function isSquare(img: ImageBitmap): boolean {
   return img.width === img.height;
 }
 
+/** Turn a vector clockwise (y points down); negative turns go back. */
+export function turnVector(x: number, y: number, turns: number): { x: number; y: number } {
+  switch (((turns % 4) + 4) % 4) {
+    case 1:
+      return { x: -y, y: x };
+    case 2:
+      return { x: -x, y: -y };
+    case 3:
+      return { x: y, y: -x };
+    default:
+      return { x, y };
+  }
+}
+
+/** Turn everything drawn from now on clockwise around the current origin. */
+export function turnContext(ctx: CanvasRenderingContext2D, turns: Turns): void {
+  const right = turnVector(1, 0, turns);
+  const down = turnVector(0, 1, turns);
+  ctx.transform(right.x, right.y, down.x, down.y, 0, 0);
+}
+
 export function centeredCrop(img: ImageBitmap): CropRect {
   const size = Math.min(img.width, img.height);
-  return { x: (img.width - size) / 2, y: (img.height - size) / 2, size };
+  return { x: (img.width - size) / 2, y: (img.height - size) / 2, size, turns: 0 };
 }
 
 export function renderCrop(source: ImageBitmap, crop: CropRect): HTMLCanvasElement {
@@ -72,7 +97,9 @@ export function renderCrop(source: ImageBitmap, crop: CropRect): HTMLCanvasEleme
   ctx.fillStyle = '#fff'; // transparent images print on white
   ctx.fillRect(0, 0, out, out);
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(source, crop.x, crop.y, crop.size, crop.size, 0, 0, out, out);
+  ctx.translate(out / 2, out / 2);
+  turnContext(ctx, crop.turns);
+  ctx.drawImage(source, crop.x, crop.y, crop.size, crop.size, -out / 2, -out / 2, out, out);
   return canvas;
 }
 

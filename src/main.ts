@@ -246,7 +246,7 @@ function thumbTools(i: SlotIndex): HTMLElement {
     return b;
   };
   tools.append(
-    tool('crop', t('crop'), CROP_ICON, () => void recrop(i)),
+    tool('crop', t('cropOrRotate'), CROP_ICON, () => void recrop(i)),
     tool('remove', t('remove'), REMOVE_ICON, () => {
       slots[i]?.source.close();
       slots[i] = null;
@@ -282,7 +282,7 @@ function renderSlotCard(i: SlotIndex): HTMLElement {
     c.width = c.height = 320;
     c.getContext('2d')!.drawImage(s.rendered, 0, 0, 320, 320);
     thumb.appendChild(c);
-    thumb.title = t('crop');
+    thumb.title = t('cropOrRotate');
     thumb.addEventListener('click', () => void recrop(i));
     thumb.appendChild(thumbTools(i));
   } else {

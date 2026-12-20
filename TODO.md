@@ -11,7 +11,6 @@ Roughly in order of priority.
 - [ ] Warning for low-resolution images: each image is printed at 9 × 9 cm, which needs about
   1060 × 1060 pixels for 300 dpi. Show a note on the card if the image, or the cropped part of
   it, is too small to print sharply.
-- [ ] Rotate in the crop editor: a button that turns the image by 90°.
 
 ## Useful additions
 

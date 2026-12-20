@@ -7,7 +7,7 @@ The output should be a PDF file that the user can download and print - the PDF i
 
 The printout is then folded (not part of the app), such that a square greeting card is produced, that can be folded infinitely and reveals four different square images consiting of four smaller squares each.
 
-The input is four square images that the user can upload. If the provided image is not square, if can be cut to a square using a simple editor.
+The input is four square images that the user can upload. If the provided image is not square, if can be cut to a square using a simple editor. The editor can also turn the image in steps of 90°.
 
 Very large images (more than 7 megapixels, e.g. phone photos) are scaled down when loaded, so that four of them fit into a phone's memory. While an image is being read, its card shows "Loading…" and the download is disabled.
 

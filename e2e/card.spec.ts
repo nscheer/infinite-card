@@ -525,6 +525,50 @@ test('keeps the card height when an image is added, with crop and remove on the 
   expect((await card.boundingBox())!.height).toBe(before);
 });
 
+test('turns an image in the crop editor', async ({ page }) => {
+  await openInEnglish(page);
+  const card = page.locator('.slot').nth(0);
+  const dialog = page.locator('dialog.crop-dialog');
+  // The quarters of the image on the card, as indexes into QUARTERS (TL, TR, BL, BR).
+  const quarters = async () => {
+    const colors = await card.locator('.thumb canvas').evaluate((el) => {
+      const ctx = (el as HTMLCanvasElement).getContext('2d')!;
+      return [[80, 80], [240, 80], [80, 240], [240, 240]].map(([x, y]) => [...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)]);
+    });
+    return colors.map((rgb) => QUARTERS.findIndex((q) => dist(colorOf(0, q), rgb) < 30));
+  };
+  await upload(page, 0, 'wide.png', await makeImage(page, 0, 1600, 1000));
+  await dialog.getByRole('button', { name: 'Rotate' }).click();
+  await dialog.locator('[data-act=apply]').click();
+  expect(await quarters()).toEqual([2, 0, 3, 1]); // one turn clockwise
+
+  // Opened again, the editor continues from there.
+  await card.getByRole('button', { name: 'Crop or rotate' }).click();
+  await dialog.getByRole('button', { name: 'Rotate' }).click();
+  await dialog.locator('[data-act=apply]').click();
+  expect(await quarters()).toEqual([3, 2, 1, 0]);
+
+  // Dragging follows the pointer in the turned image: the image is wide, so after a third
+  // turn it only moves vertically. Dragging it far down shows its top end, beyond the square.
+  await card.getByRole('button', { name: 'Crop or rotate' }).click();
+  await dialog.getByRole('button', { name: 'Rotate' }).click();
+  const box = (await dialog.locator('canvas').boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 200, y + 250, { steps: 4 });
+  await page.mouse.up();
+  await dialog.locator('[data-act=apply]').click();
+  // The top 30% (300 of 1000 px) is now the black border, followed by the top-right quarter.
+  const pixel = (px: number, py: number) =>
+    card.locator('.thumb canvas').evaluate(
+      (el, [px, py]) => [...(el as HTMLCanvasElement).getContext('2d')!.getImageData(px, py, 1, 1).data.slice(0, 3)],
+      [px, py],
+    );
+  expect(Math.max(...(await pixel(120, 80)))).toBeLessThan(10);
+  expect(dist(await pixel(120, 180), colorOf(0, QUARTERS[1]))).toBeLessThan(30);
+});
+
 test('keeps the file inputs in the page and accepts the same file twice', async ({ page }) => {
   await openInEnglish(page);
   const png = await makeImage(page, 0, 600, 600);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_SOURCE_PIXELS, RENDER_SIZE, sourceSize } from './images';
+import { MAX_SOURCE_PIXELS, RENDER_SIZE, sourceSize, turnVector } from './images';
 
 describe('sourceSize', () => {
   it('keeps small images unchanged', () => {
@@ -20,5 +20,21 @@ describe('sourceSize', () => {
   it('keeps square images square', () => {
     const s = sourceSize(5001, 5001);
     expect(s.width).toBe(s.height);
+  });
+});
+
+describe('turnVector', () => {
+  it('turns clockwise, with y pointing down', () => {
+    expect(turnVector(3, 5, 0)).toEqual({ x: 3, y: 5 });
+    expect(turnVector(3, 5, 1)).toEqual({ x: -5, y: 3 });
+    expect(turnVector(3, 5, 2)).toEqual({ x: -3, y: -5 });
+    expect(turnVector(3, 5, 3)).toEqual({ x: 5, y: -3 });
+  });
+
+  it('turns back with negative turns', () => {
+    for (const n of [0, 1, 2, 3]) {
+      const v = turnVector(3, 5, n);
+      expect(turnVector(v.x, v.y, -n)).toEqual({ x: 3, y: 5 });
+    }
   });
 });

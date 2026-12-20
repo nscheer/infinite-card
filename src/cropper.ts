@@ -1,11 +1,11 @@
 import { t } from './i18n';
-import type { CropRect } from './images';
+import { turnContext, turnVector, type CropRect, type Turns } from './images';
 
 const MAX_ZOOM = 8;
 const PAD_RATIO = 0.08; // space around the crop frame, as a fraction of the canvas
 
 /**
- * Modal crop editor: a fixed square frame, the image is panned and zoomed beneath it.
+ * Modal crop editor: a fixed square frame, the image is panned, zoomed and turned beneath it.
  * Resolves with the chosen crop, or null when cancelled.
  */
 export function openCropDialog(source: ImageBitmap, initial: CropRect): Promise<CropRect | null> {
@@ -15,7 +15,10 @@ export function openCropDialog(source: ImageBitmap, initial: CropRect): Promise<
     <h2>${t('cropTitle')}</h2>
     <p class="hint">${t('cropHint')}</p>
     <canvas class="crop-canvas"></canvas>
-    <label class="zoom">${t('zoom')} <input type="range" min="1" max="${MAX_ZOOM}" step="0.01" /></label>
+    <div class="crop-tools">
+      <label class="zoom">${t('zoom')} <input type="range" min="1" max="${MAX_ZOOM}" step="0.01" /></label>
+      <button type="button" class="secondary" data-act="rotate" title="${t('rotate')}" aria-label="${t('rotate')}">↻ 90°</button>
+    </div>
     <div class="dialog-actions">
       <button type="button" class="secondary" data-act="cancel">${t('cancel')}</button>
       <button type="button" class="primary" data-act="apply">${t('apply')}</button>
@@ -27,10 +30,11 @@ export function openCropDialog(source: ImageBitmap, initial: CropRect): Promise<
   const ctx = canvas.getContext('2d')!;
 
   const minSide = Math.min(source.width, source.height);
-  // Crop state in source pixels: centre and side length.
+  // Crop state in source pixels: centre and side length. Turning the image leaves them unchanged.
   let cx = initial.x + initial.size / 2;
   let cy = initial.y + initial.size / 2;
   let size = initial.size;
+  let turns = initial.turns;
 
   let cssSize = 0;
   const geometry = () => {
@@ -53,9 +57,11 @@ export function openCropDialog(source: ImageBitmap, initial: CropRect): Promise<
     ctx.fillStyle = '#222';
     ctx.fillRect(0, 0, cssSize, cssSize);
     ctx.imageSmoothingQuality = 'high';
-    const ox = pad - (cx - size / 2) * k;
-    const oy = pad - (cy - size / 2) * k;
-    ctx.drawImage(source, ox, oy, source.width * k, source.height * k);
+    ctx.save();
+    ctx.translate(cssSize / 2, cssSize / 2);
+    turnContext(ctx, turns);
+    ctx.drawImage(source, -cx * k, -cy * k, source.width * k, source.height * k);
+    ctx.restore();
 
     // Dim everything outside the frame.
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
@@ -91,9 +97,10 @@ export function openCropDialog(source: ImageBitmap, initial: CropRect): Promise<
 
   /** Zoom to a new crop size, keeping the source point under (px, py) (CSS px in canvas) fixed. */
   const zoomTo = (newSize: number, px = cssSize / 2, py = cssSize / 2) => {
-    const { pad, k } = geometry();
-    const sx = cx - size / 2 + (px - pad) / k;
-    const sy = cy - size / 2 + (py - pad) / k;
+    const { k } = geometry();
+    const d = turnVector((px - cssSize / 2) / k, (py - cssSize / 2) / k, -turns);
+    const sx = cx + d.x;
+    const sy = cy + d.y;
     const ratio = newSize / size;
     cx = sx + (cx - sx) * ratio;
     cy = sy + (cy - sy) * ratio;
@@ -126,8 +133,9 @@ export function openCropDialog(source: ImageBitmap, initial: CropRect): Promise<
     pointers.set(e.pointerId, p);
     if (pointers.size === 1) {
       const { k } = geometry();
-      cx -= (p.x - prev.x) / k;
-      cy -= (p.y - prev.y) / k;
+      const d = turnVector((p.x - prev.x) / k, (p.y - prev.y) / k, -turns);
+      cx -= d.x;
+      cy -= d.y;
       clamp();
       draw();
     } else if (pointers.size === 2 && pinchStart) {
@@ -152,6 +160,11 @@ export function openCropDialog(source: ImageBitmap, initial: CropRect): Promise<
   );
   slider.addEventListener('input', () => zoomTo(minSide / Number(slider.value)));
 
+  dialog.querySelector('[data-act=rotate]')!.addEventListener('click', () => {
+    turns = ((turns + 1) % 4) as Turns;
+    draw();
+  });
+
   clamp();
   window.addEventListener('resize', resize);
   dialog.showModal();
@@ -166,7 +179,7 @@ export function openCropDialog(source: ImageBitmap, initial: CropRect): Promise<
     };
     dialog.querySelector('[data-act=cancel]')!.addEventListener('click', () => close(null));
     dialog.querySelector('[data-act=apply]')!.addEventListener('click', () =>
-      close({ x: cx - size / 2, y: cy - size / 2, size }),
+      close({ x: cx - size / 2, y: cy - size / 2, size, turns }),
     );
     dialog.addEventListener('cancel', (e) => {
       e.preventDefault();
