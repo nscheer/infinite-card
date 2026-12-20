@@ -4,6 +4,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.3.0](https://github.com/nscheer/infinite-card/releases/tag/v1.3.0) - 2026-12-20
+
+### Added
+
+- Fill a square with a plain colour instead of an image ([1858080](https://github.com/nscheer/infinite-card/commit/185808005bb17333c3c7771596c0353f2ef36aac))
+
+  Every card has a new button to choose a colour, from a row of
+  suggestions or freely.
+
+- Add text to images ([11b3132](https://github.com/nscheer/infinite-card/commit/11b3132f5ef15cde34e76dce318c08f8e6cb514a))
+
+  Images and plain colours can carry a text in one of three fonts.
+  Click an image to enter it, then drag it into place. Size and colour can be
+  changed, and an optional glow keeps it readable on photos.
+
+
+All changes: [v1.2.0...v1.3.0](https://github.com/nscheer/infinite-card/compare/v1.2.0...v1.3.0)
+
+
 ## [1.2.0](https://github.com/nscheer/infinite-card/releases/tag/v1.2.0) - 2026-12-20
 
 ### Added
