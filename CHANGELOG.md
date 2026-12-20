@@ -4,6 +4,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.4.0](https://github.com/nscheer/infinite-card/releases/tag/v1.4.0) - 2026-12-20
+
+### Added
+
+- Add a dark mode ([10bf56e](https://github.com/nscheer/infinite-card/commit/10bf56e9839dcea100c03e465e2866f36755c7a9))
+
+  The page follows the light or dark setting of your device. A button
+  in the upper right switches between the two, and your choice is remembered.
+
+
+All changes: [v1.3.0...v1.4.0](https://github.com/nscheer/infinite-card/compare/v1.3.0...v1.4.0)
+
+
 ## [1.3.0](https://github.com/nscheer/infinite-card/releases/tag/v1.3.0) - 2026-12-20
 
 ### Added
