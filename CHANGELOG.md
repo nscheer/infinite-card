@@ -14,6 +14,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   typing a value now work in either language, and new − and + buttons
   change it in steps of 0.5 mm.
 
+All changes: [v1.0.0...v1.0.1](https://github.com/nscheer/infinite-card/compare/v1.0.0...v1.0.1)
 
 
 ## [1.0.0](https://github.com/nscheer/infinite-card/releases/tag/v1.0.0) - 2026-12-19
