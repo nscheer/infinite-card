@@ -43,26 +43,26 @@ The four uploded images (named INPUT-1, INPUT-2, INPUT-3 and INPUT-4) are cut in
   
 ```
 INPUT-1
-A2|A3
-D2|D3
-
-INPUT-2
 F4|F1
 G4|G1
 
-INPUT-3
+INPUT-2
 E2|E1
 H4|H3
 
-INPUT-4
+INPUT-3
 A1|C4
 B1|D4
+
+INPUT-4
+A2|A3
+D2|D3
 ```
 
 Each table shows the image's quarters as they appear in the image (top-left, top-right / bottom-left, bottom-right).
-When the folded card is turned, the images appear in order: INPUT-1, INPUT-2, INPUT-3, INPUT-4.
-All squares from INPUT-3 are rotated by 180° in the output, because image 3 is seen upside down in the folded card. All other squares are printed upright.
-This layout was verified with a folded test print (photos of all four folding states).
+The folded card first shows INPUT-1. When it is turned, the others follow in order: INPUT-2, INPUT-3, INPUT-4, then INPUT-1 again.
+All squares from INPUT-2 are rotated by 180° in the output, because image 2 is seen upside down in the folded card. All other squares are printed upright.
+This layout was verified with a folded test print (photos of all four folding states). Since then, only the numbering of the images has changed, so that the card starts with image 1.
 
 The cells without any elements (B2, B3, C2, C3 on the front and G2, G3, F2, F3 on the back) will be cut away during folding.
 On both sides, this centre area shows a dotted cross through the middle of the page, marking the two half folds. It is the only fold guide on the card; the rest of the grid has none.
@@ -93,8 +93,8 @@ Each glue cell also shows its step number in the gluing order, next to the glue 
 The grid is printed on non-square paper (e.g. A4) and needs to be cut out. The page is the grid (180 mm) plus an 8 mm margin on every side, 196 mm in total.
 
 - Back: a thin black outline shows where to cut; the card is cut from the back, cutting the line away. The line lies just outside the grid (its inner side is on the grid edge), so cutting it away keeps the whole grid.
-  The back is the side that needs an exact cut: its grid edges run through the middle of images 2 and 3 (their inner edges meet there when folded), so any cutting error would show in the centre of those pictures.
-- Front: no cutting guides. Its edge images (1 and 4) touch the grid edge only with their outer border, so a slightly misaligned back just shows a little more or less of that border. A line on the front would stay visible along the edge if the back is printed slightly off.
+  The back is the side that needs an exact cut: its grid edges run through the middle of images 1 and 2 (their inner edges meet there when folded), so any cutting error would show in the centre of those pictures.
+- Front: no cutting guides. Its edge images (3 and 4) touch the grid edge only with their outer border, so a slightly misaligned back just shows a little more or less of that border. A line on the front would stay visible along the edge if the back is printed slightly off.
 - Bleed: on the front only, image squares on the outer edge of the grid extend 3 mm beyond it, filled with a mirror image of the picture's edge. The cut follows the line on the back, so if the two sides are printed slightly off, the front still shows image instead of a white strip. Glue and blank cells have no bleed. The back has no bleed: its images end at the inner side of the outline, and the paper outside the line stays white, so the line is easy to see.
 
 On computers the PDF is downloaded. On phones and tablets that can share files, the button opens the system's share sheet with the PDF instead (print, save, send). If the browser requires another tap for that, the button says so; if sharing is not possible, the PDF is downloaded.

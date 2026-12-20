@@ -296,8 +296,8 @@ function drawSide(
   drawAlignmentMarks(page, side, fonts.regular);
 
   // Cutting guide only on the back, which is the side the card is cut from: there,
-  // the grid edges run through the middle of images 2 and 3, so the cut must be exact.
-  // The front's edge images (1 and 4) only lose or gain a little of their outer border
+  // the grid edges run through the middle of images 1 and 2, so the cut must be exact.
+  // The front's edge images (3 and 4) only lose or gain a little of their outer border
   // if the back is printed slightly off, which the bleed covers; a line on the front
   // would stay visible along the edge.
   if (side === 'back') drawOutline(page);
