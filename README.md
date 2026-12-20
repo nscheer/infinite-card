@@ -49,10 +49,14 @@ changes appear in the changelog, other types don't.
 
 ### Website login
 
-The upload needs these repository settings on GitHub, under Settings → Secrets and variables → Actions:
+The upload needs an environment named `website` on GitHub, under Settings → Environments, with:
 
 - Secrets `SFTP_USERNAME` and `SFTP_PASSWORD`
 - Variable `SFTP_DIR`: the folder on the server that holds the website's `index.html`
+- Deployment branches and tags: branch `main` (for starting the workflow by hand) and tags `v*`
+
+Don't add the login as repository secrets: every workflow could use those, while environment
+secrets are only available to the deploy job.
 
 `deploy/known_hosts` pins the server's host key. If the hosting company changes the key, the upload
 stops until the file is updated.
