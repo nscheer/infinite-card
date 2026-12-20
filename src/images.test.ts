@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLowResolution, MAX_SOURCE_PIXELS, RENDER_SIZE, sourceSize, turnVector } from './images';
+import { isLowResolution, MAX_SOURCE_PIXELS, RENDER_SIZE, sourceSize, turnVector, type Background } from './images';
 
 describe('sourceSize', () => {
   it('keeps small images unchanged', () => {
@@ -25,10 +25,15 @@ describe('sourceSize', () => {
 
 describe('isLowResolution', () => {
   it('warns below 150 dpi (532 px for 9 cm)', () => {
-    const crop = (size: number) => ({ x: 0, y: 0, size, turns: 0 as const });
+    const crop = (size: number): Background => ({
+      kind: 'photo',
+      source: {} as ImageBitmap,
+      crop: { x: 0, y: 0, size, turns: 0 },
+    });
     expect(isLowResolution(crop(531))).toBe(true);
     expect(isLowResolution(crop(532))).toBe(false);
     expect(isLowResolution(crop(531.9999))).toBe(false); // rounding errors from zooming
+    expect(isLowResolution({ kind: 'color', color: '#ffffff' })).toBe(false);
   });
 });
 

@@ -1,25 +1,68 @@
 import { t } from './i18n';
-import { isLowResolution, turnContext, turnVector, type CropRect, type Turns } from './images';
+import { isLowResolution, turnContext, turnVector, type Background, type CropRect, type Turns } from './images';
 
 const MAX_ZOOM = 8;
+/** Offered for plain cards; any other colour can be picked as well. */
+export const COLORS = [
+  '#ffffff', '#fbf1dc', '#f7d060', '#f08a4b', '#c8373f', '#f2a7bb',
+  '#7a5195', '#2f5d9b', '#a9d3ea', '#4f9d69', '#1f4d3a', '#222222',
+] as const;
 const PAD_RATIO = 0.08; // space around the crop frame, as a fraction of the canvas
 
+/** A row of colour buttons, followed by a free choice. */
+function colorPicker(initial: string, onChange: (color: string) => void): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'colors';
+  const free = document.createElement('input');
+  free.type = 'color';
+  free.title = t('otherColor');
+  free.setAttribute('aria-label', t('otherColor'));
+  const buttons = COLORS.map((color) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'color';
+    b.style.backgroundColor = color;
+    b.title = color;
+    b.setAttribute('aria-label', color);
+    b.addEventListener('click', () => choose(color));
+    return b;
+  });
+  const show = (color: string) => {
+    free.value = color;
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(COLORS[i] === color)));
+    free.classList.toggle('chosen', !COLORS.some((c) => c === color));
+  };
+  const choose = (color: string) => {
+    show(color);
+    onChange(color);
+  };
+  free.addEventListener('input', () => choose(free.value));
+  show(initial);
+  row.append(...buttons, free);
+  return row;
+}
+
 /**
- * Modal crop editor: a fixed square frame, the image is panned, zoomed and turned beneath it.
- * Resolves with the chosen crop, or null when cancelled.
+ * Modal editor for one image: a fixed square frame. A photo is panned, zoomed and turned
+ * beneath it; a plain card gets its colour. Resolves with the result, or null when cancelled.
  */
-export function openCropDialog(source: ImageBitmap, initial: CropRect): Promise<CropRect | null> {
+export function openEditor(initial: Background): Promise<Background | null> {
+  const photo = initial.kind === 'photo' ? initial : null;
+  let color = initial.kind === 'color' ? initial.color : '#ffffff';
+
   const dialog = document.createElement('dialog');
   dialog.className = 'crop-dialog';
   dialog.innerHTML = `
-    <h2>${t('cropTitle')}</h2>
-    <p class="hint">${t('cropHint')}</p>
+    <h2>${t(photo ? 'cropTitle' : 'colorTitle')}</h2>
+    <p class="hint">${t(photo ? 'cropHint' : 'colorHint')}</p>
     <canvas class="crop-canvas"></canvas>
-    <div class="crop-tools">
-      <label class="zoom">${t('zoom')} <input type="range" min="1" max="${MAX_ZOOM}" step="0.01" /></label>
-      <button type="button" class="secondary" data-act="rotate" title="${t('rotate')}" aria-label="${t('rotate')}">↻ 90°</button>
+    <div class="photo-tools">
+      <div class="crop-tools">
+        <label class="zoom">${t('zoom')} <input type="range" min="1" max="${MAX_ZOOM}" step="0.01" /></label>
+        <button type="button" class="secondary" data-act="rotate" title="${t('rotate')}" aria-label="${t('rotate')}">↻ 90°</button>
+      </div>
+      <p class="low-resolution" role="status"></p>
     </div>
-    <p class="low-resolution" role="status"></p>
     <div class="dialog-actions">
       <button type="button" class="secondary" data-act="cancel">${t('cancel')}</button>
       <button type="button" class="primary" data-act="apply">${t('apply')}</button>
@@ -31,12 +74,24 @@ export function openCropDialog(source: ImageBitmap, initial: CropRect): Promise<
   const warning = dialog.querySelector('.low-resolution')!;
   const ctx = canvas.getContext('2d')!;
 
+  if (!photo) {
+    dialog.querySelector('.photo-tools')!.replaceWith(
+      colorPicker(color, (next) => {
+        color = next;
+        draw();
+      }),
+    );
+  }
+
+  // Without a photo, the crop is never used; any square will do.
+  const source = photo?.source ?? { width: 1, height: 1 };
+  const start: CropRect = photo?.crop ?? { x: 0, y: 0, size: 1, turns: 0 };
   const minSide = Math.min(source.width, source.height);
   // Crop state in source pixels: centre and side length. Turning the image leaves them unchanged.
-  let cx = initial.x + initial.size / 2;
-  let cy = initial.y + initial.size / 2;
-  let size = initial.size;
-  let turns = initial.turns;
+  let cx = start.x + start.size / 2;
+  let cy = start.y + start.size / 2;
+  let size = start.size;
+  let turns = start.turns;
 
   let cssSize = 0;
   const geometry = () => {
@@ -52,18 +107,28 @@ export function openCropDialog(source: ImageBitmap, initial: CropRect): Promise<
     cy = Math.min(source.height - h, Math.max(h, cy));
   };
 
+  const current = (): Background =>
+    photo
+      ? { ...photo, crop: { x: cx - size / 2, y: cy - size / 2, size, turns } }
+      : { kind: 'color', color };
+
   const draw = () => {
     const dpr = window.devicePixelRatio || 1;
     const { pad, frame, k } = geometry();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#222';
     ctx.fillRect(0, 0, cssSize, cssSize);
-    ctx.imageSmoothingQuality = 'high';
-    ctx.save();
-    ctx.translate(cssSize / 2, cssSize / 2);
-    turnContext(ctx, turns);
-    ctx.drawImage(source, -cx * k, -cy * k, source.width * k, source.height * k);
-    ctx.restore();
+    if (photo) {
+      ctx.imageSmoothingQuality = 'high';
+      ctx.save();
+      ctx.translate(cssSize / 2, cssSize / 2);
+      turnContext(ctx, turns);
+      ctx.drawImage(photo.source, -cx * k, -cy * k, source.width * k, source.height * k);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = color;
+      ctx.fillRect(pad, pad, frame, frame);
+    }
 
     // Dim everything outside the frame.
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
@@ -83,10 +148,17 @@ export function openCropDialog(source: ImageBitmap, initial: CropRect): Promise<
     ctx.moveTo(pad, pad + frame / 2);
     ctx.lineTo(pad + frame, pad + frame / 2);
     ctx.stroke();
+    // Dark dashes between the white ones, to be visible on light images too.
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.lineDashOffset = 6;
+    ctx.setLineDash([5, 6]);
+    ctx.stroke();
+    ctx.lineDashOffset = 0;
     ctx.setLineDash([]);
 
+    const result = current();
     slider.value = String(minSide / size);
-    const text = isLowResolution({ x: 0, y: 0, size, turns }) ? t('lowResolutionHint') : '';
+    const text = isLowResolution(result) ? t('lowResolutionHint') : '';
     if (warning.textContent !== text) warning.textContent = text;
   };
 
@@ -126,6 +198,7 @@ export function openCropDialog(source: ImageBitmap, initial: CropRect): Promise<
   };
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (!photo) return;
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, local(e));
     if (pointers.size === 2) pinchStart = { dist: pinchInfo().dist, size };
@@ -156,6 +229,7 @@ export function openCropDialog(source: ImageBitmap, initial: CropRect): Promise<
   canvas.addEventListener(
     'wheel',
     (e) => {
+      if (!photo) return;
       e.preventDefault();
       const p = { x: e.offsetX, y: e.offsetY };
       zoomTo(size * Math.exp(e.deltaY * 0.0015), p.x, p.y);
@@ -164,7 +238,7 @@ export function openCropDialog(source: ImageBitmap, initial: CropRect): Promise<
   );
   slider.addEventListener('input', () => zoomTo(minSide / Number(slider.value)));
 
-  dialog.querySelector('[data-act=rotate]')!.addEventListener('click', () => {
+  dialog.querySelector('[data-act=rotate]')?.addEventListener('click', () => {
     turns = ((turns + 1) % 4) as Turns;
     draw();
   });
@@ -175,16 +249,14 @@ export function openCropDialog(source: ImageBitmap, initial: CropRect): Promise<
   resize();
 
   return new Promise((resolve) => {
-    const close = (result: CropRect | null) => {
+    const close = (result: Background | null) => {
       window.removeEventListener('resize', resize);
       dialog.close();
       dialog.remove();
       resolve(result);
     };
     dialog.querySelector('[data-act=cancel]')!.addEventListener('click', () => close(null));
-    dialog.querySelector('[data-act=apply]')!.addEventListener('click', () =>
-      close({ x: cx - size / 2, y: cy - size / 2, size, turns }),
-    );
+    dialog.querySelector('[data-act=apply]')!.addEventListener('click', () => close(current()));
     dialog.addEventListener('cancel', (e) => {
       e.preventDefault();
       close(null);

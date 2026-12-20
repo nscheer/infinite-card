@@ -513,7 +513,7 @@ test('keeps the card height when an image is added, with crop and remove on the 
   await expect(card.locator('.thumb canvas')).toBeVisible();
   expect((await card.boundingBox())!.height).toBe(before);
   expect((await page.locator('.previews').boundingBox())!.y).toBe(previewTop);
-  await expect(card.locator('.actions button')).toHaveCount(2);
+  await expect(card.locator('.actions button')).toHaveCount(3);
 
   // Crop button on the image opens the crop dialog.
   await card.getByRole('button', { name: 'Crop' }).click();
@@ -568,6 +568,47 @@ test('turns an image in the crop editor', async ({ page }) => {
     );
   expect(Math.max(...(await pixel(120, 80)))).toBeLessThan(10);
   expect(dist(await pixel(120, 180), colorOf(0, QUARTERS[1]))).toBeLessThan(30);
+});
+
+test('fills a square with a plain colour instead of an image', async ({ page }) => {
+  await openInEnglish(page);
+  const card = page.locator('.slot').nth(0);
+  const dialog = page.locator('dialog.crop-dialog');
+  const before = (await card.boundingBox())!.height;
+  const thumb = () =>
+    card.locator('.thumb canvas').evaluate((el) => [
+      ...(el as HTMLCanvasElement).getContext('2d')!.getImageData(50, 50, 1, 1).data.slice(0, 3),
+    ]);
+
+  await card.getByRole('button', { name: 'Colour' }).click();
+  await dialog.getByRole('button', { name: '#c8373f' }).click();
+  await dialog.locator('[data-act=apply]').click();
+  expect(await thumb()).toEqual([0xc8, 0x37, 0x3f]);
+  await expect(card.locator('.slot-title')).toHaveText('Plain colour');
+  await expect(card.locator('.thumb-note')).toHaveCount(0);
+  expect((await card.boundingBox())!.height).toBe(before);
+
+  // Changing it starts with the current colour; any colour can be picked.
+  await card.getByRole('button', { name: 'Change colour' }).click();
+  await expect(dialog.getByRole('button', { name: '#c8373f' })).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByLabel('Other colour').fill('#123456');
+  await dialog.locator('[data-act=apply]').click();
+  expect(await thumb()).toEqual([0x12, 0x34, 0x56]);
+
+  // It replaces a photo and is printed like one: image 1 is on F4, F1, G4 and G1.
+  await upload(page, 1, 'photo.png', await makeImage(page, 1, 800, 800));
+  await expect(page.locator('.slot').nth(1).locator('.thumb canvas')).toBeVisible();
+  await page.locator('.slot').nth(1).getByRole('button', { name: 'Colour' }).click();
+  await dialog.locator('[data-act=cancel]').click();
+  await expect(page.locator('.slot-title').nth(1)).toHaveText('photo.png');
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#download').click();
+  const pages = await samplePdf(page, fs.readFileSync(await (await downloadPromise).path()));
+  for (const [row, col] of [[1, 3], [1, 0], [2, 3], [2, 0]]) {
+    const { tl, br } = pages[1].cells[row][col];
+    expect(dist(tl, [0x12, 0x34, 0x56])).toBeLessThan(6);
+    expect(dist(br, [0x12, 0x34, 0x56])).toBeLessThan(6);
+  }
 });
 
 test('warns about images with too few pixels', async ({ page }) => {

@@ -13,11 +13,13 @@ export interface CropRect {
   turns: Turns;
 }
 
+/** What fills the square: a section of a photo, or a plain colour (#rrggbb). */
+export type Background = { kind: 'photo'; source: ImageBitmap; crop: CropRect } | { kind: 'color'; color: string };
+
 export interface SlotImage {
   name: string;
-  source: ImageBitmap;
-  crop: CropRect;
-  /** The cropped square, rendered at print resolution. */
+  background: Background;
+  /** The finished square, rendered at print resolution. */
   rendered: HTMLCanvasElement;
 }
 
@@ -65,9 +67,9 @@ export function isSquare(img: ImageBitmap): boolean {
   return img.width === img.height;
 }
 
-/** Whether a crop has too few pixels to print sharply. */
-export function isLowResolution(crop: CropRect): boolean {
-  return Math.round(crop.size) < MIN_SHARP_SIZE;
+/** Whether the chosen section of a photo has too few pixels to print sharply. */
+export function isLowResolution(background: Background): boolean {
+  return background.kind === 'photo' && Math.round(background.crop.size) < MIN_SHARP_SIZE;
 }
 
 /** Turn a vector clockwise (y points down); negative turns go back. */
@@ -96,13 +98,21 @@ export function centeredCrop(img: ImageBitmap): CropRect {
   return { x: (img.width - size) / 2, y: (img.height - size) / 2, size, turns: 0 };
 }
 
-export function renderCrop(source: ImageBitmap, crop: CropRect): HTMLCanvasElement {
-  const out = Math.max(2, 2 * Math.round(Math.min(RENDER_SIZE, crop.size) / 2)); // even, so quarters split cleanly
+/** Free the memory of a photo that is no longer needed. */
+export function closeBackground(background: Background | undefined): void {
+  if (background?.kind === 'photo') background.source.close();
+}
+
+export function renderBackground(background: Background): HTMLCanvasElement {
+  const pixels = background.kind === 'photo' ? Math.min(RENDER_SIZE, background.crop.size) : RENDER_SIZE;
+  const out = Math.max(2, 2 * Math.round(pixels / 2)); // even, so quarters split cleanly
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = out;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#fff'; // transparent images print on white
+  ctx.fillStyle = background.kind === 'color' ? background.color : '#fff'; // transparent images print on white
   ctx.fillRect(0, 0, out, out);
+  if (background.kind === 'color') return canvas;
+  const { source, crop } = background;
   ctx.imageSmoothingQuality = 'high';
   ctx.translate(out / 2, out / 2);
   turnContext(ctx, crop.turns);

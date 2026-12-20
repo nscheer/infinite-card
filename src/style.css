@@ -258,6 +258,13 @@ button.large {
   flex-wrap: wrap;
   gap: 6px;
 }
+/* The first button has a row of its own, so every card is equally high with and without an image. */
+.actions button {
+  flex: 1 1 auto;
+}
+.actions button:first-child {
+  flex-basis: 100%;
+}
 .actions button {
   font-size: 0.85rem;
   padding: 4px 10px;
@@ -498,6 +505,46 @@ footer a,
   flex: 1;
   min-width: 0;
 }
+/* Colour buttons in the editor */
+.colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 560px;
+  margin: 12px 0 16px;
+}
+.color,
+.colors input {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid #b9b2a5;
+  border-radius: 50%;
+}
+.color[aria-pressed='true'],
+.colors input.chosen {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+/* Free choice: a rainbow ring around the current colour. */
+.colors input {
+  appearance: none;
+  padding: 6px;
+  cursor: pointer;
+  background: conic-gradient(#e53935, #fdd835, #43a047, #00acc1, #3949ab, #d81b60, #e53935);
+}
+.colors input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.colors input::-webkit-color-swatch {
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+.colors input::-moz-color-swatch {
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+
 /* Keeps its height while empty, so the dialog does not jump when zooming. */
 .low-resolution {
   min-height: 2.6em;

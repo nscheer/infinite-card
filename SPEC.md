@@ -11,6 +11,8 @@ The input is four square images that the user can upload. If the provided image 
 
 Each image is printed at 9 x 9 cm, ideally from 1064 x 1064 pixels (300 dpi). If the chosen section has fewer than 532 x 532 pixels (150 dpi), a note on the image and in the editor warns that it may print blurry. The PDF can still be downloaded.
 
+Instead of an image, a square can be filled with a plain colour, chosen from a row of suggestions or freely. It can be changed, swapped and removed like an image.
+
 Very large images (more than 7 megapixels, e.g. phone photos) are scaled down when loaded, so that four of them fit into a phone's memory. While an image is being read, its card shows "Loading…" and the download is disabled.
 
 Images can also be pasted from the clipboard, either with Ctrl+V / ⌘V anywhere on the page (into the card under the mouse pointer, otherwise the first empty card; the card under the pointer is highlighted with a border in its colour) or with a Paste button on each card. Pasted images that are not square open the same crop editor as uploaded files.

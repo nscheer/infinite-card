@@ -1,16 +1,27 @@
 import './style.css';
 import { clampOffset, NO_OFFSET, type BackOffset } from './alignment';
-import { openCropDialog } from './cropper';
 import type { CentreTexts } from './centre';
 import type { GlueTexts } from './glue';
 import { applyStaticStrings, formatDecimal, getLang, onLangChange, parseDecimal, setLang, t, type Lang } from './i18n';
-import { centeredCrop, isLowResolution, isSquare, loadImage, quartersAsJpeg, renderCrop, type SlotImage } from './images';
+import {
+  centeredCrop,
+  closeBackground,
+  isLowResolution,
+  isSquare,
+  loadImage,
+  quartersAsJpeg,
+  renderBackground,
+  type Background,
+  type SlotImage,
+} from './images';
 import { SLOTS, type SlotIndex } from './layout';
+import { COLORS, openEditor } from './editor';
 import { startFoldingGuide } from './folding-guide';
 import { buildPdf } from './pdf';
 import { SLOT_COLORS } from './placeholder';
 import { renderSide } from './preview';
 
+const DEFAULT_COLOR = COLORS[1];
 const SLOT_DRAG_TYPE = 'application/x-infinite-card-slot';
 
 const slots: (SlotImage | null)[] = [null, null, null, null];
@@ -97,7 +108,7 @@ async function setSlotFromFile(i: SlotIndex, file: File): Promise<void> {
   await setSlotFromBlob(i, file, file.name);
 }
 
-/** Load an image (file or clipboard) into a slot; non-square images open the crop dialog. */
+/** Load an image (file or clipboard) into a slot; non-square images open the editor. */
 async function setSlotFromBlob(i: SlotIndex, blob: Blob, name: string): Promise<void> {
   showError(null);
   const loadId = ++lastLoadId;
@@ -119,27 +130,35 @@ async function setSlotFromBlob(i: SlotIndex, blob: Blob, name: string): Promise<
     showError(t('loadError'));
     return;
   }
-  let crop = centeredCrop(source);
-  if (!isSquare(source)) {
-    const chosen = await openCropDialog(source, crop);
-    if (!chosen) {
-      source.close();
-      return;
-    }
-    crop = chosen;
-  }
-  slots[i]?.source.close();
-  slots[i] = { name, source, crop, rendered: renderCrop(source, crop) };
+  const background: Background = { kind: 'photo', source, crop: centeredCrop(source) };
+  const chosen = isSquare(source) ? background : await openEditor(background);
+  if (chosen) setSlot(i, name, chosen);
+  else source.close();
+}
+
+/** Fill a slot. A photo it no longer uses is freed. */
+function setSlot(i: SlotIndex, name: string, background: Background): void {
+  const old = slots[i]?.background;
+  if (old?.kind === 'photo' && !(background.kind === 'photo' && background.source === old.source)) closeBackground(old);
+  slots[i] = { name, background, rendered: renderBackground(background) };
   update();
 }
 
-async function recrop(i: SlotIndex): Promise<void> {
+async function editSlot(i: SlotIndex): Promise<void> {
   const s = slots[i];
   if (!s) return;
-  const crop = await openCropDialog(s.source, s.crop);
-  if (!crop) return;
-  slots[i] = { ...s, crop, rendered: renderCrop(s.source, crop) };
-  update();
+  const background = await openEditor(s.background);
+  if (background) setSlot(i, s.name, background);
+}
+
+/** Use a plain colour instead of an image, starting with the card's current colour if it has one. */
+async function chooseColor(i: SlotIndex): Promise<void> {
+  showError(null);
+  const old = slots[i]?.background;
+  const background = await openEditor(old?.kind === 'color' ? old : { kind: 'color', color: DEFAULT_COLOR });
+  if (!background) return;
+  loading.delete(i); // a photo that is still being read must not replace the colour
+  setSlot(i, '', background);
 }
 
 function swap(a: SlotIndex, b: SlotIndex): void {
@@ -214,7 +233,7 @@ function pasteTarget(): SlotIndex | null {
 }
 
 document.addEventListener('paste', (e) => {
-  if (document.querySelector('dialog[open]')) return; // not while cropping
+  if (document.querySelector('dialog[open]')) return; // not while editing
   const file = [...(e.clipboardData?.items ?? [])]
     .find((item) => item.kind === 'file' && item.type.startsWith('image/'))
     ?.getAsFile();
@@ -231,11 +250,14 @@ document.addEventListener('paste', (e) => {
 
 const CROP_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const COLOR_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>';
 const REMOVE_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 
 /** Small round buttons in the corners of a filled card's image: crop and remove. */
 function thumbTools(i: SlotIndex): HTMLElement {
+  const isColor = slots[i]?.background.kind === 'color';
   const tools = document.createElement('div');
   tools.className = 'thumb-tools';
   const tool = (cls: string, label: string, icon: string, onClick: () => void) => {
@@ -246,15 +268,17 @@ function thumbTools(i: SlotIndex): HTMLElement {
     b.setAttribute('aria-label', label);
     b.innerHTML = icon;
     b.addEventListener('click', (e) => {
-      e.stopPropagation(); // the image itself opens the crop dialog
+      e.stopPropagation(); // the image itself opens the editor
       onClick();
     });
     return b;
   };
   tools.append(
-    tool('crop', t('cropOrRotate'), CROP_ICON, () => void recrop(i)),
+    isColor
+      ? tool('crop', t('changeColor'), COLOR_ICON, () => void editSlot(i))
+      : tool('crop', t('cropOrRotate'), CROP_ICON, () => void editSlot(i)),
     tool('remove', t('remove'), REMOVE_ICON, () => {
-      slots[i]?.source.close();
+      closeBackground(slots[i]?.background);
       slots[i] = null;
       update();
     }),
@@ -274,7 +298,11 @@ function renderSlotCard(i: SlotIndex): HTMLElement {
   const head = document.createElement('div');
   head.className = 'slot-head';
   head.innerHTML = `<span class="badge">${i + 1}</span><span class="slot-title"></span>`;
-  head.querySelector('.slot-title')!.textContent = s ? s.name : `${t('image')} ${i + 1}`;
+  head.querySelector('.slot-title')!.textContent = !s
+    ? `${t('image')} ${i + 1}`
+    : s.background.kind === 'color'
+      ? t('colorName')
+      : s.name;
   card.appendChild(head);
 
   const thumb = document.createElement('div');
@@ -288,14 +316,14 @@ function renderSlotCard(i: SlotIndex): HTMLElement {
     c.width = c.height = 320;
     c.getContext('2d')!.drawImage(s.rendered, 0, 0, 320, 320);
     thumb.appendChild(c);
-    thumb.title = t('cropOrRotate');
-    thumb.addEventListener('click', () => void recrop(i));
+    thumb.title = t(s.background.kind === 'color' ? 'changeColor' : 'cropOrRotate');
+    thumb.addEventListener('click', () => void editSlot(i));
     thumb.appendChild(thumbTools(i));
-    if (isLowResolution(s.crop)) {
+    if (s.background.kind === 'photo' && isLowResolution(s.background)) {
       const note = document.createElement('span');
       note.className = 'thumb-note';
       note.textContent = t('lowResolution');
-      const px = Math.round(s.crop.size);
+      const px = Math.round(s.background.crop.size);
       note.title = t('lowResolutionDetails').replaceAll('{px}', String(px));
       thumb.appendChild(note);
     }
@@ -311,6 +339,7 @@ function renderSlotCard(i: SlotIndex): HTMLElement {
   // The same buttons with and without an image, so the card never changes height.
   actions.appendChild(button(s ? t('replace') : t('choose'), () => pickFile(i), s ? 'secondary' : 'primary'));
   if (canReadClipboard) actions.appendChild(button(t('paste'), () => void pasteFromClipboard(i)));
+  actions.appendChild(button(t('color'), () => void chooseColor(i)));
   card.appendChild(actions);
 
   // Drag a filled card onto another to swap; drop files to load.
