@@ -18,7 +18,8 @@ The browser test needs Chromium: run `npx playwright install chromium` once, or 
 
 - `src/layout.ts` — what every grid cell holds; the single source of truth
 - `src/pdf.ts` — PDF generation (pdf-lib), sizes in mm
-- `src/editor.ts` — dialog to crop a photo to a square or choose a plain colour
+- `src/editor.ts` — dialog to crop a photo to a square or choose a plain colour, and to add text
+- `src/text.ts`, `src/fonts.ts` — layout and drawing of the text, and its built-in fonts
 - `src/preview.ts` — on-screen preview of front and back
 - `src/folding.ts` — the movements of the folding animation, checked against the layout
 - `src/folding-scene.ts`, `src/folding-guide.ts` — drawing the animation (Three.js) and its controls

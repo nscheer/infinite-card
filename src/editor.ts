@@ -1,5 +1,6 @@
 import { t } from './i18n';
-import { isLowResolution, turnContext, turnVector, type Background, type CropRect, type Turns } from './images';
+import { isLowResolution, turnContext, turnVector, type Background, type CropRect, type Design, type Turns } from './images';
+import { contrastColor, drawText, familyOf, FONTS, MAX_SIZE, MIN_SIZE, snap, textBox, type CardText } from './text';
 
 const MAX_ZOOM = 8;
 /** Offered for plain cards; any other colour can be picked as well. */
@@ -10,9 +11,11 @@ export const COLORS = [
 const PAD_RATIO = 0.08; // space around the crop frame, as a fraction of the canvas
 
 /** A row of colour buttons, followed by a free choice. */
-function colorPicker(initial: string, onChange: (color: string) => void): HTMLElement {
+function colorPicker(label: string, initial: string, onChange: (color: string) => void): HTMLElement {
   const row = document.createElement('div');
   row.className = 'colors';
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', label);
   const free = document.createElement('input');
   free.type = 'color';
   free.title = t('otherColor');
@@ -44,24 +47,45 @@ function colorPicker(initial: string, onChange: (color: string) => void): HTMLEl
 
 /**
  * Modal editor for one image: a fixed square frame. A photo is panned, zoomed and turned
- * beneath it; a plain card gets its colour. Resolves with the result, or null when cancelled.
+ * beneath it; a plain card gets its colour. Both can have a text, which is dragged into place.
+ * Resolves with the result, or null when cancelled.
  */
-export function openEditor(initial: Background): Promise<Background | null> {
-  const photo = initial.kind === 'photo' ? initial : null;
-  let color = initial.kind === 'color' ? initial.color : '#ffffff';
+export function openEditor(initial: Design): Promise<Design | null> {
+  const { background } = initial;
+  const photo = background.kind === 'photo' ? background : null;
+  let color = background.kind === 'color' ? background.color : '#ffffff';
+  // A new text stands out from a plain colour by itself; on photos it gets white letters and a halo.
+  const text: CardText = initial.text
+    ? { ...initial.text }
+    : { text: '', font: 'plain', size: 0.12, color: photo ? '#ffffff' : contrastColor(color), halo: !!photo, x: 0.5, y: 0.5 };
+  let textColorChosen = !!initial.text;
 
   const dialog = document.createElement('dialog');
   dialog.className = 'crop-dialog';
   dialog.innerHTML = `
-    <h2>${t(photo ? 'cropTitle' : 'colorTitle')}</h2>
+    <h2>${t(photo ? 'editTitle' : 'colorTitle')}</h2>
     <p class="hint">${t(photo ? 'cropHint' : 'colorHint')}</p>
+    <div class="editor-body">
     <canvas class="crop-canvas"></canvas>
+    <div class="editor-tools">
     <div class="photo-tools">
       <div class="crop-tools">
         <label class="zoom">${t('zoom')} <input type="range" min="1" max="${MAX_ZOOM}" step="0.01" /></label>
         <button type="button" class="secondary" data-act="rotate" title="${t('rotate')}" aria-label="${t('rotate')}">↻ 90°</button>
       </div>
       <p class="low-resolution" role="status"></p>
+    </div>
+    <div class="text-tools">
+      <label>${t('text')} <textarea rows="2" maxlength="400" placeholder="${t('textPlaceholder')}"></textarea></label>
+      <div class="text-style" hidden>
+        <div class="fonts" role="group" aria-label="${t('font')}">
+          ${FONTS.map((f) => `<button type="button" data-font="${f}" style="font-family: ${familyOf(f)}">${t(`font_${f}`)}</button>`).join('')}
+        </div>
+        <label class="zoom">${t('textSize')} <input type="range" class="text-size" min="${MIN_SIZE}" max="${MAX_SIZE}" step="0.005" /></label>
+        <label class="halo"><input type="checkbox" /> ${t('textHalo')}</label>
+      </div>
+    </div>
+    </div>
     </div>
     <div class="dialog-actions">
       <button type="button" class="secondary" data-act="cancel">${t('cancel')}</button>
@@ -70,17 +94,64 @@ export function openEditor(initial: Background): Promise<Background | null> {
   document.body.appendChild(dialog);
 
   const canvas = dialog.querySelector('canvas')!;
-  const slider = dialog.querySelector<HTMLInputElement>('input[type=range]')!;
+  const slider = dialog.querySelector<HTMLInputElement>('.photo-tools input[type=range]')!;
   const warning = dialog.querySelector('.low-resolution')!;
   const ctx = canvas.getContext('2d')!;
 
   if (!photo) {
     dialog.querySelector('.photo-tools')!.replaceWith(
-      colorPicker(color, (next) => {
+      colorPicker(t('backgroundColor'), color, (next) => {
         color = next;
+        if (!textColorChosen) {
+          text.color = contrastColor(color);
+          textColors.replaceWith((textColors = newTextColors()));
+        }
         draw();
       }),
     );
+  }
+
+  const textarea = dialog.querySelector('textarea')!;
+  const textStyle = dialog.querySelector<HTMLElement>('.text-style')!;
+  const textSize = dialog.querySelector<HTMLInputElement>('.text-size')!;
+  const halo = dialog.querySelector<HTMLInputElement>('.halo input')!;
+  const fontButtons = [...dialog.querySelectorAll<HTMLButtonElement>('[data-font]')];
+  const hasText = () => text.text.trim() !== '';
+  const newTextColors = () =>
+    colorPicker(t('textColor'), text.color, (next) => {
+      text.color = next;
+      textColorChosen = true;
+      draw();
+    });
+  let textColors = newTextColors();
+  textSize.parentElement!.after(textColors);
+  const showTextTools = () => {
+    textStyle.hidden = !hasText();
+    for (const b of fontButtons) b.setAttribute('aria-pressed', String(b.dataset.font === text.font));
+  };
+  textarea.value = text.text;
+  textSize.value = String(text.size);
+  halo.checked = text.halo;
+  showTextTools();
+  textarea.addEventListener('input', () => {
+    text.text = textarea.value;
+    showTextTools();
+    draw();
+  });
+  textSize.addEventListener('input', () => {
+    text.size = Number(textSize.value);
+    draw();
+  });
+  halo.addEventListener('change', () => {
+    text.halo = halo.checked;
+    draw();
+  });
+  for (const b of fontButtons) {
+    b.addEventListener('click', () => {
+      text.font = b.dataset.font as CardText['font'];
+      showTextTools();
+      draw();
+    });
   }
 
   // Without a photo, the crop is never used; any square will do.
@@ -137,6 +208,19 @@ export function openEditor(initial: Background): Promise<Background | null> {
     ctx.rect(pad, pad, frame, frame);
     ctx.fill('evenodd');
 
+    if (hasText()) {
+      ctx.save();
+      ctx.translate(pad, pad);
+      const box = drawText(ctx, text, frame);
+      // A thin frame shows that the text can be dragged.
+      ctx.strokeStyle = text.color;
+      ctx.globalAlpha = 0.5;
+      ctx.lineWidth = 1;
+      const [w, h] = [box.width * frame + 12, box.height * frame + 4];
+      ctx.strokeRect(box.x * frame - w / 2, box.y * frame - h / 2, w, h);
+      ctx.restore();
+    }
+
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 2;
     ctx.strokeRect(pad, pad, frame, frame);
@@ -158,12 +242,15 @@ export function openEditor(initial: Background): Promise<Background | null> {
 
     const result = current();
     slider.value = String(minSide / size);
-    const text = isLowResolution(result) ? t('lowResolutionHint') : '';
-    if (warning.textContent !== text) warning.textContent = text;
+    const hint = isLowResolution(result) ? t('lowResolutionHint') : '';
+    if (warning.textContent !== hint) warning.textContent = hint;
   };
 
   const resize = () => {
-    const avail = Math.min(window.innerWidth * 0.86, window.innerHeight * 0.62, 560);
+    // On wide screens the tools are next to the image (see .editor-body), else below it.
+    const avail = matchMedia('(min-width: 820px)').matches
+      ? Math.min(window.innerWidth * 0.5, window.innerHeight * 0.68, 560)
+      : Math.min(window.innerWidth * 0.84, window.innerHeight * 0.5, 560);
     cssSize = Math.max(200, Math.floor(avail));
     const dpr = window.devicePixelRatio || 1;
     canvas.style.width = canvas.style.height = `${cssSize}px`;
@@ -187,6 +274,21 @@ export function openEditor(initial: Background): Promise<Background | null> {
 
   // Pointer handling: one pointer pans, two pointers pinch-zoom.
   const pointers = new Map<number, { x: number; y: number }>();
+  /** While the text is dragged: the pointer, and where it holds the text. */
+  let textDrag: { id: number; dx: number; dy: number } | null = null;
+  const inSquare = (p: { x: number; y: number }) => {
+    const { pad, frame } = geometry();
+    return { x: (p.x - pad) / frame, y: (p.y - pad) / frame };
+  };
+  /** Where a point holds the text, or null if it is not on the text. */
+  const grabText = (p: { x: number; y: number }) => {
+    if (!hasText()) return null;
+    const box = textBox(ctx, text);
+    const q = inSquare(p);
+    const [dx, dy] = [box.x - q.x, box.y - q.y];
+    const margin = 0.03; // easier to hit with a finger
+    return Math.abs(dx) < box.width / 2 + margin && Math.abs(dy) < box.height / 2 + margin ? { dx, dy } : null;
+  };
   let pinchStart: { dist: number; size: number } | null = null;
   const local = (e: PointerEvent) => {
     const r = canvas.getBoundingClientRect();
@@ -198,12 +300,27 @@ export function openEditor(initial: Background): Promise<Background | null> {
   };
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (textDrag) return;
+    const grab = pointers.size === 0 ? grabText(local(e)) : null;
+    if (grab) {
+      textDrag = { id: e.pointerId, ...grab };
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
     if (!photo) return;
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, local(e));
     if (pointers.size === 2) pinchStart = { dist: pinchInfo().dist, size };
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (textDrag?.id === e.pointerId) {
+      const q = inSquare(local(e));
+      text.x = snap(q.x + textDrag.dx);
+      text.y = snap(q.y + textDrag.dy);
+      draw();
+      return;
+    }
+    if (pointers.size === 0) canvas.style.cursor = grabText(local(e)) ? 'grab' : photo ? 'move' : 'default';
     const prev = pointers.get(e.pointerId);
     if (!prev) return;
     const p = local(e);
@@ -221,6 +338,7 @@ export function openEditor(initial: Background): Promise<Background | null> {
     }
   });
   const release = (e: PointerEvent) => {
+    if (textDrag?.id === e.pointerId) textDrag = null;
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinchStart = null;
   };
@@ -249,14 +367,16 @@ export function openEditor(initial: Background): Promise<Background | null> {
   resize();
 
   return new Promise((resolve) => {
-    const close = (result: Background | null) => {
+    const close = (result: Design | null) => {
       window.removeEventListener('resize', resize);
       dialog.close();
       dialog.remove();
       resolve(result);
     };
     dialog.querySelector('[data-act=cancel]')!.addEventListener('click', () => close(null));
-    dialog.querySelector('[data-act=apply]')!.addEventListener('click', () => close(current()));
+    dialog.querySelector('[data-act=apply]')!.addEventListener('click', () =>
+      close({ background: current(), text: hasText() ? text : null }),
+    );
     dialog.addEventListener('cancel', (e) => {
       e.preventDefault();
       close(null);

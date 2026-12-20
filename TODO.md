@@ -2,11 +2,6 @@
 
 Roughly in order of priority.
 
-## Worth doing first
-
-- [ ] Text on the images: add a message such as "Happy Birthday" to an image, with a choice of
-  position, size and colour.
-
 ## Useful additions
 
 - [ ] Choose several images at once: select or drop up to four images, which fill the empty

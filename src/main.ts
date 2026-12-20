@@ -10,12 +10,13 @@ import {
   isSquare,
   loadImage,
   quartersAsJpeg,
-  renderBackground,
-  type Background,
+  renderDesign,
+  type Design,
   type SlotImage,
 } from './images';
 import { SLOTS, type SlotIndex } from './layout';
 import { COLORS, openEditor } from './editor';
+import { fontsReady } from './fonts';
 import { startFoldingGuide } from './folding-guide';
 import { buildPdf } from './pdf';
 import { SLOT_COLORS } from './placeholder';
@@ -130,35 +131,46 @@ async function setSlotFromBlob(i: SlotIndex, blob: Blob, name: string): Promise<
     showError(t('loadError'));
     return;
   }
-  const background: Background = { kind: 'photo', source, crop: centeredCrop(source) };
-  const chosen = isSquare(source) ? background : await openEditor(background);
+  const design: Design = { background: { kind: 'photo', source, crop: centeredCrop(source) }, text: null };
+  const chosen = isSquare(source) ? design : await edit(design);
   if (chosen) setSlot(i, name, chosen);
   else source.close();
 }
 
+/** Open the editor once the fonts are there. */
+async function edit(design: Design): Promise<Design | null> {
+  await fontsReady;
+  return openEditor(design);
+}
+
 /** Fill a slot. A photo it no longer uses is freed. */
-function setSlot(i: SlotIndex, name: string, background: Background): void {
+function setSlot(i: SlotIndex, name: string, design: Design): void {
+  const { background } = design;
   const old = slots[i]?.background;
   if (old?.kind === 'photo' && !(background.kind === 'photo' && background.source === old.source)) closeBackground(old);
-  slots[i] = { name, background, rendered: renderBackground(background) };
+  slots[i] = { ...design, name, rendered: renderDesign(design) };
   update();
 }
 
 async function editSlot(i: SlotIndex): Promise<void> {
   const s = slots[i];
   if (!s) return;
-  const background = await openEditor(s.background);
-  if (background) setSlot(i, s.name, background);
+  const design = await edit({ background: s.background, text: s.text });
+  if (design) setSlot(i, s.name, design);
 }
 
 /** Use a plain colour instead of an image, starting with the card's current colour if it has one. */
 async function chooseColor(i: SlotIndex): Promise<void> {
   showError(null);
-  const old = slots[i]?.background;
-  const background = await openEditor(old?.kind === 'color' ? old : { kind: 'color', color: DEFAULT_COLOR });
-  if (!background) return;
+  const old = slots[i];
+  const design = await edit(
+    old?.background.kind === 'color'
+      ? { background: old.background, text: old.text }
+      : { background: { kind: 'color', color: DEFAULT_COLOR }, text: null },
+  );
+  if (!design) return;
   loading.delete(i); // a photo that is still being read must not replace the colour
-  setSlot(i, '', background);
+  setSlot(i, '', design);
 }
 
 function swap(a: SlotIndex, b: SlotIndex): void {
@@ -248,16 +260,16 @@ document.addEventListener('paste', (e) => {
   void setSlotFromBlob(target, file, t('pastedName'));
 });
 
-const CROP_ICON =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
-const COLOR_ICON =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>';
+const EDIT_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19 4 20zM14 6.5l3.5 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const REMOVE_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 
-/** Small round buttons in the corners of a filled card's image: crop and remove. */
+/** What the editor offers for this card. */
+const editLabel = (i: SlotIndex) => t(slots[i]?.background.kind === 'color' ? 'editColor' : 'editPhoto');
+
+/** Small round buttons in the corners of a filled card's image: edit and remove. */
 function thumbTools(i: SlotIndex): HTMLElement {
-  const isColor = slots[i]?.background.kind === 'color';
   const tools = document.createElement('div');
   tools.className = 'thumb-tools';
   const tool = (cls: string, label: string, icon: string, onClick: () => void) => {
@@ -274,9 +286,7 @@ function thumbTools(i: SlotIndex): HTMLElement {
     return b;
   };
   tools.append(
-    isColor
-      ? tool('crop', t('changeColor'), COLOR_ICON, () => void editSlot(i))
-      : tool('crop', t('cropOrRotate'), CROP_ICON, () => void editSlot(i)),
+    tool('edit', editLabel(i), EDIT_ICON, () => void editSlot(i)),
     tool('remove', t('remove'), REMOVE_ICON, () => {
       closeBackground(slots[i]?.background);
       slots[i] = null;
@@ -316,7 +326,7 @@ function renderSlotCard(i: SlotIndex): HTMLElement {
     c.width = c.height = 320;
     c.getContext('2d')!.drawImage(s.rendered, 0, 0, 320, 320);
     thumb.appendChild(c);
-    thumb.title = t(s.background.kind === 'color' ? 'changeColor' : 'cropOrRotate');
+    thumb.title = editLabel(i);
     thumb.addEventListener('click', () => void editSlot(i));
     thumb.appendChild(thumbTools(i));
     if (s.background.kind === 'photo' && isLowResolution(s.background)) {

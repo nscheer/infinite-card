@@ -170,12 +170,12 @@ button.large {
   position: relative;
 }
 
-/* Crop and remove buttons on a filled card's image; always visible, also for touch. */
+/* Edit and remove buttons on a filled card's image; always visible, also for touch. */
 .thumb-tools {
   position: absolute;
   inset: 8px;
   display: flex;
-  justify-content: space-between;
+  gap: 6px;
   align-items: flex-start;
   pointer-events: none;
 }
@@ -200,6 +200,7 @@ button.large {
   background: #fff;
 }
 .thumb-tool.remove {
+  margin-left: auto;
   color: var(--danger);
 }
 /* Warning on the image itself, so the card keeps its height. */
@@ -474,11 +475,36 @@ footer a,
 .crop-dialog::backdrop {
   background: rgba(0, 0, 0, 0.6);
 }
+.editor-body {
+  display: grid;
+  gap: 4px 24px;
+}
+.editor-body > * {
+  min-width: 0;
+}
+@media (min-width: 820px) {
+  .editor-body {
+    grid-template-columns: auto 320px;
+    align-items: start;
+  }
+  .crop-dialog .crop-tools,
+  .editor-tools > .colors {
+    margin-top: 0;
+  }
+}
+/* On small screens, the image and the buttons stay in view while the tools scroll. */
+@media (max-width: 819px) and (min-height: 560px) {
+  .crop-canvas {
+    position: sticky;
+    top: -10px;
+    z-index: 1;
+  }
+}
 .crop-dialog h2 {
   margin-bottom: 4px;
 }
 .crop-dialog .hint {
-  max-width: 560px;
+  max-width: 900px;
   font-size: 0.9rem;
 }
 .crop-canvas {
@@ -545,6 +571,42 @@ footer a,
   border-radius: 50%;
 }
 
+/* Text tools in the editor */
+.text-tools {
+  max-width: 560px;
+  margin-bottom: 12px;
+}
+.text-tools textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font: inherit;
+  resize: vertical;
+}
+.fonts {
+  display: flex;
+  gap: 6px;
+  margin: 10px 0;
+}
+.fonts button {
+  flex: 1;
+  padding: 6px 4px;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.fonts button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.halo {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
 /* Keeps its height while empty, so the dialog does not jump when zooming. */
 .low-resolution {
   min-height: 2.6em;
@@ -555,6 +617,12 @@ footer a,
   line-height: 1.3;
 }
 .dialog-actions {
+  position: sticky;
+  bottom: -18px; /* the dialog's padding */
+  z-index: 1;
+  margin: 0 -20px -18px;
+  padding: 10px 20px 18px;
+  background: var(--card);
   display: flex;
   justify-content: flex-end;
   gap: 8px;

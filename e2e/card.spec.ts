@@ -503,7 +503,7 @@ test('pastes an image with the Paste button of a card', async ({ page, context, 
   await expect(page.locator('.slot-title').nth(2)).toHaveText('Pasted image');
 });
 
-test('keeps the card height when an image is added, with crop and remove on the image', async ({ page }) => {
+test('keeps the card height when an image is added, with edit and remove on the image', async ({ page }) => {
   await openInEnglish(page);
   const card = page.locator('.slot').nth(0);
   const before = (await card.boundingBox())!.height;
@@ -515,8 +515,8 @@ test('keeps the card height when an image is added, with crop and remove on the 
   expect((await page.locator('.previews').boundingBox())!.y).toBe(previewTop);
   await expect(card.locator('.actions button')).toHaveCount(3);
 
-  // Crop button on the image opens the crop dialog.
-  await card.getByRole('button', { name: 'Crop' }).click();
+  // The edit button on the image opens the editor.
+  await card.getByRole('button', { name: 'Edit' }).click();
   await expect(page.locator('dialog.crop-dialog[open]')).toBeVisible();
   await page.locator('dialog.crop-dialog [data-act=cancel]').click();
 
@@ -544,14 +544,14 @@ test('turns an image in the crop editor', async ({ page }) => {
   expect(await quarters()).toEqual([2, 0, 3, 1]); // one turn clockwise
 
   // Opened again, the editor continues from there.
-  await card.getByRole('button', { name: 'Crop or rotate' }).click();
+  await card.getByRole('button', { name: 'Edit' }).click();
   await dialog.getByRole('button', { name: 'Rotate' }).click();
   await dialog.locator('[data-act=apply]').click();
   expect(await quarters()).toEqual([3, 2, 1, 0]);
 
   // Dragging follows the pointer in the turned image: the image is wide, so after a third
   // turn it only moves vertically. Dragging it far down shows its top end, beyond the square.
-  await card.getByRole('button', { name: 'Crop or rotate' }).click();
+  await card.getByRole('button', { name: 'Edit' }).click();
   await dialog.getByRole('button', { name: 'Rotate' }).click();
   const box = (await dialog.locator('canvas').boundingBox())!;
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
@@ -574,6 +574,7 @@ test('fills a square with a plain colour instead of an image', async ({ page }) 
   await openInEnglish(page);
   const card = page.locator('.slot').nth(0);
   const dialog = page.locator('dialog.crop-dialog');
+  const colors = dialog.getByRole('group', { name: 'Background colour' });
   const before = (await card.boundingBox())!.height;
   const thumb = () =>
     card.locator('.thumb canvas').evaluate((el) => [
@@ -581,7 +582,7 @@ test('fills a square with a plain colour instead of an image', async ({ page }) 
     ]);
 
   await card.getByRole('button', { name: 'Colour' }).click();
-  await dialog.getByRole('button', { name: '#c8373f' }).click();
+  await colors.getByRole('button', { name: '#c8373f' }).click();
   await dialog.locator('[data-act=apply]').click();
   expect(await thumb()).toEqual([0xc8, 0x37, 0x3f]);
   await expect(card.locator('.slot-title')).toHaveText('Plain colour');
@@ -589,9 +590,9 @@ test('fills a square with a plain colour instead of an image', async ({ page }) 
   expect((await card.boundingBox())!.height).toBe(before);
 
   // Changing it starts with the current colour; any colour can be picked.
-  await card.getByRole('button', { name: 'Change colour' }).click();
-  await expect(dialog.getByRole('button', { name: '#c8373f' })).toHaveAttribute('aria-pressed', 'true');
-  await dialog.getByLabel('Other colour').fill('#123456');
+  await card.getByRole('button', { name: 'Edit' }).click();
+  await expect(colors.getByRole('button', { name: '#c8373f' })).toHaveAttribute('aria-pressed', 'true');
+  await colors.getByLabel('Other colour').fill('#123456');
   await dialog.locator('[data-act=apply]').click();
   expect(await thumb()).toEqual([0x12, 0x34, 0x56]);
 
@@ -611,6 +612,69 @@ test('fills a square with a plain colour instead of an image', async ({ page }) 
   }
 });
 
+test('puts text on an image, and moves and changes it later', async ({ page }) => {
+  await openInEnglish(page);
+  const card = page.locator('.slot').nth(0);
+  const dialog = page.locator('dialog.crop-dialog');
+  // Bounding box of the white letters on the black card, as fractions of its side.
+  const letters = () =>
+    card.locator('.thumb canvas').evaluate((el) => {
+      const { width: w, height: h } = el as HTMLCanvasElement;
+      const d = (el as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, w, h).data;
+      const box = { left: 1, right: 0, top: 1, bottom: 0 };
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (d[(y * w + x) * 4] < 128) continue;
+          box.left = Math.min(box.left, x / w);
+          box.right = Math.max(box.right, x / w);
+          box.top = Math.min(box.top, y / h);
+          box.bottom = Math.max(box.bottom, y / h);
+        }
+      }
+      return box;
+    });
+
+  // On a dark colour, the text is white by itself.
+  await card.getByRole('button', { name: 'Colour' }).click();
+  await dialog.getByRole('group', { name: 'Background colour' }).getByRole('button', { name: '#222222' }).click();
+  await expect(dialog.locator('.text-style')).toBeHidden();
+  await dialog.getByLabel('Text', { exact: true }).fill('HHHH');
+  await dialog.locator('[data-act=apply]').click();
+  const centred = await letters();
+  expect((centred.left + centred.right) / 2).toBeCloseTo(0.5, 1);
+  expect((centred.top + centred.bottom) / 2).toBeCloseTo(0.5, 1);
+
+  // Drag it to the top left corner: it stops inside the square.
+  await card.getByRole('button', { name: 'Edit' }).click();
+  await expect(dialog.getByLabel('Text', { exact: true })).toHaveValue('HHHH');
+  const box = (await dialog.locator('canvas').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 5, box.y + 5, { steps: 5 });
+  await page.mouse.up();
+  await dialog.getByRole('button', { name: 'Elegant' }).click();
+  await dialog.locator('[data-act=apply]').click();
+  const moved = await letters();
+  expect(moved.left).toBeGreaterThan(0.03);
+  expect(moved.left).toBeLessThan(0.08);
+  expect(moved.bottom).toBeLessThan(0.25);
+
+  // Without any text left, nothing is drawn.
+  await card.getByRole('button', { name: 'Edit' }).click();
+  await expect(dialog.getByRole('button', { name: 'Elegant' })).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByLabel('Text', { exact: true }).fill(' ');
+  await dialog.locator('[data-act=apply]').click();
+  expect((await letters()).right).toBe(0);
+});
+
+test('builds its fonts into the page', async ({ page }) => {
+  await openInEnglish(page);
+  await page.locator('.slot').nth(0).getByRole('button', { name: 'Colour' }).click();
+  await expect(page.locator('dialog.crop-dialog')).toBeVisible();
+  const loaded = await page.evaluate(() => [...document.fonts].map((f) => `${f.family} ${f.status}`).sort());
+  expect(loaded).toEqual(['card-elegant loaded', 'card-plain loaded', 'card-script loaded']);
+});
+
 test('warns about images with too few pixels', async ({ page }) => {
   await openInEnglish(page);
   const card = page.locator('.slot').nth(0);
@@ -627,11 +691,11 @@ test('warns about images with too few pixels', async ({ page }) => {
   const large = page.locator('.slot').nth(1);
   await expect(large.locator('.thumb canvas')).toBeVisible();
   await expect(large.locator('.thumb-note')).toHaveCount(0);
-  await large.getByRole('button', { name: 'Crop or rotate' }).click();
+  await large.getByRole('button', { name: 'Edit' }).click();
   const dialog = page.locator('dialog.crop-dialog');
   await expect(dialog.locator('.low-resolution')).toBeEmpty();
   const height = (await dialog.boundingBox())!.height;
-  await dialog.locator('input[type=range]').fill('4');
+  await dialog.getByLabel('Zoom').fill('4');
   await expect(dialog.locator('.low-resolution')).toContainText('may print blurry');
   expect((await dialog.boundingBox())!.height).toBe(height);
   await dialog.locator('[data-act=apply]').click();

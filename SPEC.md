@@ -13,6 +13,14 @@ Each image is printed at 9 x 9 cm, ideally from 1064 x 1064 pixels (300 dpi). If
 
 Instead of an image, a square can be filled with a plain colour, chosen from a row of suggestions or freely. It can be changed, swapped and removed like an image.
 
+Every image and every plain colour can carry one text of one or more lines, entered in the editor:
+
+- It is dragged into place and snaps to the middle of the square. Text that would leave the square is moved back in, long lines are wrapped, and text that is still too large is made smaller. 4 % of the square stay free along the edges.
+- Three fonts (plain, elegant, handwritten) are built into the page, so they look the same on every device. Characters they lack, such as emojis, come from the device's own fonts.
+- Size and colour can be chosen. An optional glow in black or white keeps the text readable; it is on by default for photos. On a plain colour, the text starts in black or white, whichever is easier to read.
+- Text may cross the middle of the square, where the paper has a fold or an edge; the editor shows these lines.
+- The text is part of the image in the preview, the animation and the PDF. An image with text is always printed at full resolution (1064 x 1064 pixels), so the letters are sharp even on a small photo.
+
 Very large images (more than 7 megapixels, e.g. phone photos) are scaled down when loaded, so that four of them fit into a phone's memory. While an image is being read, its card shows "Loading…" and the download is disabled.
 
 Images can also be pasted from the clipboard, either with Ctrl+V / ⌘V anywhere on the page (into the card under the mouse pointer, otherwise the first empty card; the card under the pointer is highlighted with a border in its colour) or with a Paste button on each card. Pasted images that are not square open the same crop editor as uploaded files.

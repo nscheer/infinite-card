@@ -1,6 +1,7 @@
 import { BLEED_MM, CELL_MM } from './geometry';
 import { QUARTERS, quarterRect, type Quarter } from './layout';
 import type { QuarterImages } from './pdf';
+import { drawText, type CardText } from './text';
 
 /** Quarter turns clockwise. */
 export type Turns = 0 | 1 | 2 | 3;
@@ -16,9 +17,14 @@ export interface CropRect {
 /** What fills the square: a section of a photo, or a plain colour (#rrggbb). */
 export type Background = { kind: 'photo'; source: ImageBitmap; crop: CropRect } | { kind: 'color'; color: string };
 
-export interface SlotImage {
-  name: string;
+/** What the user edits: the background and the text on it. */
+export interface Design {
   background: Background;
+  text: CardText | null;
+}
+
+export interface SlotImage extends Design {
+  name: string;
   /** The finished square, rendered at print resolution. */
   rendered: HTMLCanvasElement;
 }
@@ -103,20 +109,25 @@ export function closeBackground(background: Background | undefined): void {
   if (background?.kind === 'photo') background.source.close();
 }
 
-export function renderBackground(background: Background): HTMLCanvasElement {
-  const pixels = background.kind === 'photo' ? Math.min(RENDER_SIZE, background.crop.size) : RENDER_SIZE;
+export function renderDesign({ background, text }: Design): HTMLCanvasElement {
+  // Small photos stay small, unless there is text, which is always drawn sharply.
+  const pixels = background.kind === 'photo' && !text ? Math.min(RENDER_SIZE, background.crop.size) : RENDER_SIZE;
   const out = Math.max(2, 2 * Math.round(pixels / 2)); // even, so quarters split cleanly
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = out;
   const ctx = canvas.getContext('2d')!;
   ctx.fillStyle = background.kind === 'color' ? background.color : '#fff'; // transparent images print on white
   ctx.fillRect(0, 0, out, out);
-  if (background.kind === 'color') return canvas;
-  const { source, crop } = background;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.translate(out / 2, out / 2);
-  turnContext(ctx, crop.turns);
-  ctx.drawImage(source, crop.x, crop.y, crop.size, crop.size, -out / 2, -out / 2, out, out);
+  if (background.kind === 'photo') {
+    const { source, crop } = background;
+    ctx.save();
+    ctx.imageSmoothingQuality = 'high';
+    ctx.translate(out / 2, out / 2);
+    turnContext(ctx, crop.turns);
+    ctx.drawImage(source, crop.x, crop.y, crop.size, crop.size, -out / 2, -out / 2, out, out);
+    ctx.restore();
+  }
+  if (text) drawText(ctx, text, out);
   return canvas;
 }
 
