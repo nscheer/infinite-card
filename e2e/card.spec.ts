@@ -803,6 +803,13 @@ test('lists the folding steps without WebGL', async ({ page }) => {
   await expect(page.locator('#fold-steps li')).toHaveCount(6);
 });
 
+test('contains the licences of the libraries', async ({ page }) => {
+  const html = await (await page.request.get('/')).text();
+  for (const notice of ['three.js authors', 'Andrew Dillon', 'Nicolai Scheer', 'Permission is hereby granted']) {
+    expect(html).toContain(notice);
+  }
+});
+
 test('links to the source code', async ({ page }) => {
   await page.goto('/');
   const link = page.getByRole('link', { name: 'Quellcode auf GitHub' });

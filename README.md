@@ -24,7 +24,8 @@ The browser test needs Chromium: run `npx playwright install chromium` once, or 
 - `src/folding-scene.ts`, `src/folding-guide.ts` — drawing the animation (Three.js) and its controls
 - `src/icons.ts` — scissors and glue icons, shared by preview and PDF
 - `src/main.ts`, `src/i18n.ts` — UI and English/German strings (German is the default)
-- `vite.config.ts` — build, including the version, commit hash and build date shown at the bottom right of the page
+- `vite.config.ts` — build, including the version, commit hash and build date shown at the bottom right of the page,
+  and the licences of all libraries in a comment at the end of the page
 
 GitHub Actions (`.github/workflows/test.yml`) runs the build and all tests, in Chromium and WebKit,
 on every push to `main` and every pull request, except for changes to Markdown files only.
