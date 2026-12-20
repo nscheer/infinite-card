@@ -78,6 +78,6 @@ jobs:
       - name: Upload it to the website
         run: deploy/deploy.sh "$RUNNER_TEMP/infinite-card.html"
         env:
-          SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
+          SFTP_USERNAME: ${{ vars.SFTP_USERNAME }}
           SFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
           SFTP_DIR: ${{ vars.SFTP_DIR }}

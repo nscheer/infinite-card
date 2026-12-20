@@ -67,11 +67,13 @@ Don't move a tag that has already been pushed.
 
 The upload needs an environment named `website` on GitHub, under Settings → Environments, with:
 
-- Secrets `SFTP_USERNAME` and `SFTP_PASSWORD`
+- Secret `SFTP_PASSWORD`
+- Variable `SFTP_USERNAME`: not a secret, because it is part of the website's address, which GitHub
+  would then hide
 - Variable `SFTP_DIR`: the folder on the server that holds the website's `index.html`
 - Deployment branches and tags: branch `main` (for starting the workflow by hand) and tags `v*`
 
-Don't add the login as repository secrets: every workflow could use those, while environment
+Don't add the password as a repository secret: every workflow could use it, while environment
 secrets are only available to the deploy job.
 
 `deploy/known_hosts` pins the server's host key. If the hosting company changes the key, the upload

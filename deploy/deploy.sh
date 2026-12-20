@@ -4,7 +4,7 @@
 set -euo pipefail
 
 file=$1
-: "${SFTP_USERNAME:?secret SFTP_USERNAME is not set}"
+: "${SFTP_USERNAME:?variable SFTP_USERNAME is not set}"
 : "${SFTP_PASSWORD:?secret SFTP_PASSWORD is not set}"
 : "${SFTP_DIR:?variable SFTP_DIR is not set}"
 host=${SFTP_HOST:-www.infinite-card.de}
