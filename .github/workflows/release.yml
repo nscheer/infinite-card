@@ -48,7 +48,7 @@ jobs:
           if grep -qF "$(git rev-parse --short HEAD)-dirty" dist/index.html; then exit 1; fi
       - name: Take the notes for this version from CHANGELOG.md
         run: |
-          awk -v tag="$TAG" '/^## /{on=($2==tag);next} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          awk -v start="## [${TAG#v}]" '/^## /{on=(index($0, start)==1);next} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || echo "Internal changes only." > "$RUNNER_TEMP/notes.md"
       - name: Publish the release with the built page
         run: |

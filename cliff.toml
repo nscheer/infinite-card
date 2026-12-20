@@ -1,16 +1,29 @@
-# Turns Conventional Commits into CHANGELOG.md entries; run by `npm version`.
+# Turns Conventional Commits into CHANGELOG.md entries in the Keep a Changelog format;
+# run by `npm version` and `npm run changelog`.
 [changelog]
 header = """
 # Changelog
 
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
+follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 """
+# One line per commit, followed by the text of its optional "Changelog:" footer.
+# Tera sorts the groups by name: Added, Changed, Fixed.
 body = """
-## {{ version }} ({{ timestamp | date(format="%Y-%m-%d") }})
+{% set number = version | default(value="Unreleased") | trim_start_matches(pat="v") -%}
+## [{{ number }}](https://github.com/nscheer/infinite-card/releases/tag/v{{ number }}) - {{ timestamp | date(format="%Y-%m-%d") }}
 {% for group, commits in commits | group_by(attribute="group") %}
-### {{ group | striptags | trim }}
+### {{ group }}
 
 {% for commit in commits -%}
 - {% if commit.breaking %}**Breaking:** {% endif %}{{ commit.message | split(pat="\n") | first | upper_first }} ([{{ commit.id | truncate(length=7, end="") }}](https://github.com/nscheer/infinite-card/commit/{{ commit.id }}))
+{% for footer in commit.footers | default(value=[]) -%}
+{% if footer.token == "Changelog" %}
+{% for line in footer.value | trim | split(pat="\n") %}  {{ line | trim }}
+{% endfor %}
+{% endif -%}
+{% endfor -%}
 {% endfor -%}
 {% endfor %}
 
@@ -24,10 +37,10 @@ tag_pattern = "v[0-9].*"
 # Breaking changes are always listed; otherwise only what users notice.
 protect_breaking_commits = true
 commit_parsers = [
-  { message = "^[a-z]+(\\([^)]*\\))?!:", group = "<!-- 0 -->Changed" },
-  { footer = "^BREAKING[ -]CHANGE", group = "<!-- 0 -->Changed" },
-  { message = "^feat", group = "<!-- 1 -->New" },
-  { message = "^fix", group = "<!-- 2 -->Fixed" },
-  { message = "^perf", group = "<!-- 3 -->Faster" },
+  { message = "^[a-z]+(\\([^)]*\\))?!:", group = "Changed" },
+  { footer = "^BREAKING[ -]CHANGE", group = "Changed" },
+  { message = "^feat", group = "Added" },
+  { message = "^fix", group = "Fixed" },
+  { message = "^perf", group = "Changed" },
   { message = ".*", skip = true },
 ]

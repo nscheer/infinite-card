@@ -15,6 +15,9 @@ Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `typ
 
 - `feat` (new feature), `fix` (bug fix) and `perf` appear in `CHANGELOG.md` and the release notes.
   Write their description for users of the app, not for developers.
+- If that title doesn't explain enough, add a `Changelog:` footer before `Co-Authored-By:`, with
+  no blank line in between. Say in one to three sentences what users noticed and what happens
+  now. Indent continuation lines by one space. It appears below the entry in the changelog.
 - `docs`, `test`, `ci`, `build`, `refactor`, `style` and `chore` don't appear.
 - Mark breaking changes (the printed card changes, so old instructions or printer calibration
   no longer fit) with `!` and a `BREAKING CHANGE:` footer.

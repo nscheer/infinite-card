@@ -44,8 +44,13 @@ The tag starts `.github/workflows/release.yml`, which runs the tests and publish
 with the built page attached as `infinite-card.html`.
 It then uploads that page to https://www.infinite-card.de over SFTP (`deploy/deploy.sh`).
 Its notes come from `CHANGELOG.md`, which `cliff.toml` generates from the commit messages. These follow
-[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `feat`, `fix`, `perf` and breaking
-changes appear in the changelog, other types don't.
+[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/); the changelog follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
+
+- `feat` appears under "Added", `fix` under "Fixed", `perf` and breaking changes under "Changed".
+  Other types don't appear.
+- A `Changelog:` footer in the commit message adds an explanation below the entry.
+- "Deprecated", "Removed" and "Security" have no commit type; add them by hand before pushing.
 
 ### Reviewing the changelog
 
