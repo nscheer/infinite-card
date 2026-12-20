@@ -10,15 +10,17 @@ import { placeholderFontSize, placeholderLayout, SLOT_COLORS } from './placehold
 /**
  * Draw one side of the card into a canvas. Unlike the PDF, the preview also shows
  * faint cell borders and labels, and tints the placeholders of missing images.
+ * With `plainSize`, it draws the paper as printed (no borders or labels) at that many pixels.
  */
 export function renderSide(
   canvas: HTMLCanvasElement,
   side: Side,
   slots: readonly (SlotImage | null)[],
   texts: { glue: GlueTexts; centre: CentreTexts },
+  plainSize?: number,
 ): void {
-  const cssSize = canvas.clientWidth || 360;
-  const dpr = window.devicePixelRatio || 1;
+  const cssSize = plainSize ?? (canvas.clientWidth || 360);
+  const dpr = plainSize ? 1 : window.devicePixelRatio || 1;
   const px = Math.round(cssSize * dpr);
   if (canvas.width !== px) canvas.width = canvas.height = px;
 
@@ -87,22 +89,25 @@ export function renderSide(
 
   // Faint cell grid and labels (preview only), except inside the cut area,
   // which holds the centre instructions as one block.
-  ctx.strokeStyle = 'rgba(0,0,0,0.15)';
-  ctx.lineWidth = 1;
-  ctx.setLineDash([3, 3]);
-  ctx.beginPath();
-  for (let i = 1; i < 4; i++) {
-    ctx.moveTo(i * cell, 0);
-    ctx.lineTo(i * cell, cssSize);
-    ctx.moveTo(0, i * cell);
-    ctx.lineTo(cssSize, i * cell);
+  if (!plainSize) {
+    ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    for (let i = 1; i < 4; i++) {
+      ctx.moveTo(i * cell, 0);
+      ctx.lineTo(i * cell, cssSize);
+      ctx.moveTo(0, i * cell);
+      ctx.lineTo(cssSize, i * cell);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
-  ctx.stroke();
-  ctx.setLineDash([]);
   ctx.fillStyle = '#fff';
   ctx.fillRect(CUT_AREA.col * cell, CUT_AREA.row * cell, CUT_AREA.size * cell, CUT_AREA.size * cell);
   drawCentre(ctx, cell, texts.centre);
   drawAlignmentMarks(ctx, side, cssSize);
+  if (plainSize) return;
 
   ctx.font = `500 ${Math.max(9, Math.round(cell * 0.11))}px system-ui, sans-serif`;
   ctx.textAlign = 'left';

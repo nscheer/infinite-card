@@ -11,9 +11,6 @@ Roughly in order of priority.
 
 - [ ] Choose several images at once: select or drop up to four images, which fill the empty
   cards in order.
-- [ ] Folding guide on the page: illustrated steps or a short video. The printed instructions
-  are brief, and some of them disappear while folding. Also show the finished card being
-  turned, so that visitors see what it does.
 - [ ] Rotation adjustment for printer alignment: some printers print the back slightly
   rotated relative to the front. Besides the horizontal and vertical offset, allow a
   rotation correction for the back page.

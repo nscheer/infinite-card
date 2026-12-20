@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { QUARTERS, sideCells, type Quarter } from '../src/layout';
 import { H_SCALE_X, SCALE_Y, V_SCALE_X } from '../src/alignment';
+import { stepEnd, TURN_ENDS } from '../src/folding';
 import { OUTLINE_MM } from '../src/geometry';
 import { CELL_MM, MARGIN_MM, PAGE_MM } from '../src/pdf';
 
@@ -731,6 +732,75 @@ test('shows the version, commit and build date at the bottom right', async ({ pa
   await expect(page.locator('#build-info')).toContainText(`v${version} `);
   await expect(page.locator('#build-info a')).toHaveAttribute('href', new RegExp(`/releases/tag/v${version}$`));
   await expect(page.locator('#build-info')).toHaveCSS('text-align', 'right');
+});
+
+test('plays the folding animation with the card\'s images', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await openInEnglish(page);
+  for (let i = 0; i < 4; i++) {
+    await upload(page, i, `${i}.png`, await makeImage(page, i, 800, 800));
+    await expect(page.locator('.slot').nth(i).locator('.thumb canvas')).toBeVisible();
+  }
+  const canvas = page.locator('#fold-canvas');
+  const slider = page.locator('#fold-time');
+  const current = page.locator('#fold-steps [aria-current=step]');
+  await canvas.scrollIntoViewIfNeeded();
+
+  // It does not start by itself, but shows a still picture.
+  await page.waitForTimeout(300);
+  await expect(slider).toHaveValue('0');
+  await expect(current).toHaveCount(0);
+  await page.getByRole('button', { name: 'Play the animation' }).click();
+  await expect(page.locator('#fold-start')).toBeHidden();
+  await expect(current).toContainText('cut out the card from the back');
+  await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(0.2);
+
+  // Choosing a step plays only that step; the play button then goes on with the next one.
+  await page.getByRole('button', { name: 'Cut out the square' }).click();
+  await expect(page.locator('#fold-play')).toHaveText('Pause');
+  await expect(page.locator('#fold-play')).toHaveText('Play');
+  await expect(current).toContainText('Cut out the square');
+  expect(Number(await slider.inputValue())).toBeCloseTo(stepEnd('cut'), 1);
+  await page.locator('#fold-play').click();
+  await expect(current).toContainText('Put glue on 1 and 2');
+
+  // The finished card shows image 1, then 2, 3, 4 and 1 again: compare its four quarters.
+  for (const [turn, image] of [0, 1, 2, 3, 0].entries()) {
+    await slider.fill(String(Math.round((TURN_ENDS[turn] + 0.5) * 100) / 100));
+    await expect(page.locator('#fold-play')).toHaveText('Play');
+    const png = (await canvas.screenshot()).toString('base64');
+    const colors = await page.evaluate(async (b64) => {
+      const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(img, 0, 0);
+      return [[0.42, 0.42], [0.62, 0.42], [0.42, 0.62], [0.62, 0.62]].map(([x, y]) => [
+        ...ctx.getImageData(Math.round(x * img.width), Math.round(y * img.height), 1, 1).data.slice(0, 3),
+      ]);
+    }, png);
+    const all = [0, 1, 2, 3].flatMap((img) => QUARTERS.map((q) => ({ img, q, rgb: colorOf(img, q) })));
+    const seen = colors.map((rgb) => all.reduce((a, b) => (dist(b.rgb, rgb) < dist(a.rgb, rgb) ? b : a)));
+    expect(seen.map(({ img, q }) => `${img}-${q}`), `after turn ${turn}`).toEqual(QUARTERS.map((q) => `${image}-${q}`));
+  }
+  expect(errors).toEqual([]);
+});
+
+test('lists the folding steps without WebGL', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      return type.startsWith('webgl') ? null : (original as (...a: unknown[]) => unknown).call(this, type, ...rest);
+    } as typeof original;
+  });
+  await openInEnglish(page);
+  await page.locator('#folding').scrollIntoViewIfNeeded();
+  await expect(page.locator('#fold-unavailable')).toBeVisible();
+  await expect(page.locator('#fold-canvas')).toBeHidden();
+  await expect(page.locator('#fold-start')).toBeHidden();
+  await expect(page.locator('#fold-steps li')).toHaveCount(6);
 });
 
 test('links to the source code', async ({ page }) => {

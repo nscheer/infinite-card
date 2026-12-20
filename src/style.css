@@ -351,6 +351,112 @@ footer a,
   border-radius: 6px;
 }
 
+/* Folding animation */
+.folding {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 20px;
+  align-items: start;
+}
+.fold-stage canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  background: radial-gradient(circle at 50% 40%, #fbf9f5, #ddd5c7);
+  cursor: grab;
+  touch-action: pan-y; /* swiping up and down still scrolls the page */
+}
+.fold-view {
+  position: relative;
+}
+#fold-start {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 84px;
+  height: 84px;
+  padding: 20px;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  opacity: 0.92;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s;
+}
+#fold-start:hover {
+  transform: scale(1.06);
+}
+#fold-start[hidden] {
+  display: none;
+}
+#fold-start svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.fold-stage canvas:active {
+  cursor: grabbing;
+}
+.fold-stage canvas[hidden],
+.fold-controls[hidden] {
+  display: none;
+}
+.fold-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.fold-controls button {
+  min-width: 7em;
+}
+.fold-controls input {
+  flex: 1;
+  min-width: 0;
+}
+.fold-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.fold-steps button {
+  width: 100%;
+  display: flex;
+  gap: 10px;
+  text-align: left;
+  border-color: transparent;
+  color: var(--muted);
+}
+.fold-steps button::before {
+  content: attr(data-number);
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--border);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.fold-steps button[aria-current='step'] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.fold-steps button[aria-current='step']::before {
+  background: var(--accent);
+  color: #fff;
+}
+@media (max-width: 720px) {
+  .folding {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Crop dialog */
 .crop-dialog {
   border: none;

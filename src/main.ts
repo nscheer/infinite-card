@@ -6,6 +6,7 @@ import type { GlueTexts } from './glue';
 import { applyStaticStrings, formatDecimal, getLang, onLangChange, parseDecimal, setLang, t, type Lang } from './i18n';
 import { centeredCrop, isLowResolution, isSquare, loadImage, quartersAsJpeg, renderCrop, type SlotImage } from './images';
 import { SLOTS, type SlotIndex } from './layout';
+import { startFoldingGuide } from './folding-guide';
 import { buildPdf } from './pdf';
 import { SLOT_COLORS } from './placeholder';
 import { renderSide } from './preview';
@@ -81,6 +82,11 @@ function renderPreviews(): void {
   renderSide(frontCanvas, 'front', slots, texts);
   renderSide(backCanvas, 'back', slots, texts);
 }
+
+/** The folding animation uses the same drawing as the preview for its paper. */
+const foldingGuide = startFoldingGuide((canvas, side, size) =>
+  renderSide(canvas, side, slots, { glue: glueTexts(), centre: centreTexts() }, size),
+);
 
 function showError(msg: string | null): void {
   errorEl.textContent = msg ?? '';
@@ -350,6 +356,7 @@ function update(): void {
   pendingPdf = null; // images or language may have changed
   slotsEl.replaceChildren(...SLOTS.map(renderSlotCard));
   renderPreviews();
+  foldingGuide.refreshPaper();
   updateDownloadButton();
   statusEl.textContent = slots.every(Boolean) ? t('ready') : `${t('ready')} ${t('missingImages')}`;
   document.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((b) => {
@@ -473,6 +480,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((b) =>
 onLangChange(() => {
   applyStaticStrings();
   labelStepButtons();
+  foldingGuide.translate();
   showOffset(); // the decimal separator depends on the language
   update();
 });

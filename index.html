@@ -65,6 +65,27 @@
         </details>
         <p id="error" class="error" role="alert" hidden></p>
       </section>
+
+      <section id="folding">
+        <h2 data-i18n="foldHeading"></h2>
+        <p class="hint" data-i18n="foldHint"></p>
+        <div class="folding">
+          <div class="fold-stage">
+            <div class="fold-view">
+              <canvas id="fold-canvas"></canvas>
+              <button type="button" id="fold-start">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>
+              </button>
+            </div>
+            <p id="fold-unavailable" class="hint" data-i18n="foldUnavailable" hidden></p>
+            <div class="fold-controls">
+              <button type="button" id="fold-play" class="primary"></button>
+              <input type="range" id="fold-time" min="0" step="0.01" value="0" />
+            </div>
+          </div>
+          <ol id="fold-steps" class="fold-steps"></ol>
+        </div>
+      </section>
     </main>
 
     <footer>

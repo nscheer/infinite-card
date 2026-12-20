@@ -15,11 +15,13 @@
     "version": "git-cliff --unreleased --tag v$npm_package_version --prepend CHANGELOG.md && git add CHANGELOG.md"
   },
   "dependencies": {
-    "pdf-lib": "^1.17.1"
+    "pdf-lib": "^1.17.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
     "git-cliff": "^2.14.2",
     "pdfjs-dist": "^6.5.438",
     "typescript": "^7.0.2",

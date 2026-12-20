@@ -20,6 +20,8 @@ The browser test needs Chromium: run `npx playwright install chromium` once, or 
 - `src/pdf.ts` — PDF generation (pdf-lib), sizes in mm
 - `src/cropper.ts` — square crop dialog
 - `src/preview.ts` — on-screen preview of front and back
+- `src/folding.ts` — the movements of the folding animation, checked against the layout
+- `src/folding-scene.ts`, `src/folding-guide.ts` — drawing the animation (Three.js) and its controls
 - `src/icons.ts` — scissors and glue icons, shared by preview and PDF
 - `src/main.ts`, `src/i18n.ts` — UI and English/German strings (German is the default)
 - `vite.config.ts` — build, including the version, commit hash and build date shown at the bottom right of the page

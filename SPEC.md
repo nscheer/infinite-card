@@ -118,6 +118,21 @@ The values are shown with the decimal separator of the chosen language (German "
 The offset belongs to the printer, so it is saved in the browser and restored on the next visit; a reset button sets it back to 0.
 
 
+## Folding guide
+
+Below the download, a 3D animation shows how the printed sheet becomes the card, next to a list of the steps:
+
+1. Starting with the front of the printout: turn it over and cut out the card from the back, cutting away the black line.
+2. Crease the sheet horizontally and vertically.
+3. Cut out the centre square.
+4. Glue A4 and D1, fold the top row down and the bottom row up.
+5. Glue H1 and E4, fold the right and left columns to the middle.
+6. Turn the finished card: fold both halves back and open it from the middle. It first shows image 1, then 2, 3 and 4, and repeats this endlessly.
+
+The paper shows the user's own images (or the placeholders) and the same instructions as the print. The movement follows the real card: the cells only turn around the creases, and the tests check the images after every turn against the grid tables above.
+
+The animation does not start by itself: at first, it shows a still picture of the finished card, half open with image 1, with a large play button. Playing starts with step 1 and ends with the endless turning. Choosing a step in the list plays only that step and then pauses, so that the user can fold along; for step 6, that is one round of all four images. The play button continues from there. The animation can also be moved with a slider, and rests while it is off screen. Dragging turns the card, which swings back when released. If the browser has no WebGL, only the list of steps is shown.
+
 ## Tech Stack
 The app should run in the browser only, without a backend. All processing has to be done on the client:
 - image upload, by file or by pasting from the clipboard
