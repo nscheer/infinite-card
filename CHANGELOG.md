@@ -4,6 +4,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.2.0](https://github.com/nscheer/infinite-card/releases/tag/v1.2.0) - 2026-12-20
+
+### Added
+
+- Start the folded card with image 1 ([72bf778](https://github.com/nscheer/infinite-card/commit/72bf77880fe7911631ffb9a163f960a69cb2c839))
+
+  The card used to show image 2 right after folding. It now starts
+  with image 1, followed by 2, 3 and 4. Folding and cutting stay the same.
+
+- Show how to fold the card in a 3D animation ([c4af4dc](https://github.com/nscheer/infinite-card/commit/c4af4dc7ca14ba40b0cf4af86a35858b5d5fec6d))
+
+  A new section below the download shows every step from the printout
+  to the finished card, with your own images. Play it as a whole or step by
+  step, and drag the card to look at it from all sides.
+
+
+All changes: [v1.1.0...v1.2.0](https://github.com/nscheer/infinite-card/compare/v1.1.0...v1.2.0)
+
+
 ## [1.1.0](https://github.com/nscheer/infinite-card/releases/tag/v1.1.0) - 2026-12-20
 
 ### Added
