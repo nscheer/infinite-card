@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { QUARTERS, sideCells, type Quarter } from '../src/layout';
@@ -951,4 +952,45 @@ test('follows the device between light and dark mode until another one is chosen
   await page.locator('#theme').click();
   await page.reload();
   expect(await background()).toBe(light);
+});
+
+test('links to the imprint and the privacy declaration on the website only', async ({ page, context }, info) => {
+  await openInEnglish(page);
+  await expect(page.locator('#legal-links')).toBeHidden();
+
+  const details = {
+    LEGAL_NAME: 'Erika Muster & Co',
+    LEGAL_STREET: 'Musterweg 1',
+    LEGAL_POSTCODE: '12345',
+    LEGAL_CITY: 'Musterstadt',
+    LEGAL_EMAIL: 'erika@example.org',
+  };
+  const folder = info.outputPath();
+  fs.mkdirSync(folder, { recursive: true });
+  const build = (env: Record<string, string>) =>
+    execFileSync(process.execPath, ['deploy/legal.mjs', folder], { env, stdio: 'pipe' });
+  expect(() => build({ ...details, LEGAL_STREET: '' })).toThrow('{{LEGAL_STREET}}');
+  expect(fs.existsSync(`${folder}/imprint.html`)).toBe(false);
+  build(details);
+
+  // Serve the built files as the website.
+  await context.route('https://www.infinite-card.de/**', (route) => {
+    const name = new URL(route.request().url()).pathname.slice(1);
+    return route.fulfill({ path: name ? `${folder}/${name}` : 'dist/index.html', contentType: 'text/html' });
+  });
+  await page.goto('https://www.infinite-card.de/');
+  for (const [link, heading] of [
+    ['Impressum', 'Impressum'],
+    ['Datenschutz', 'Datenschutzerklärung'],
+  ]) {
+    const opened = context.waitForEvent('page');
+    await page.getByRole('link', { name: link }).click();
+    const legal = await opened;
+    await expect(legal.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+    await expect(legal.getByText('Erika Muster & Co')).toBeVisible();
+    await expect(legal.getByText('12345 Musterstadt')).toBeVisible();
+    await expect(legal.getByRole('link', { name: 'erika@example.org' })).toHaveAttribute('href', 'mailto:erika@example.org');
+    expect(await legal.content()).not.toContain('{{');
+    await legal.close();
+  }
 });

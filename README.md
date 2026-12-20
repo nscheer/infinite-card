@@ -26,6 +26,7 @@ The browser test needs Chromium: run `npx playwright install chromium` once, or 
 - `src/icons.ts` — scissors and glue icons, shared by preview and PDF
 - `src/main.ts`, `src/i18n.ts` — UI and English/German strings (German is the default)
 - `src/theme.ts` — light and dark mode; the script in `index.html` sets it before the page is drawn
+- `legal/` — texts of the imprint and the privacy declaration, and the page around them (`template.html`)
 - `vite.config.ts` — build, including the version, commit hash and build date shown at the bottom right of the page,
   and the licences of all libraries in a comment at the end of the page
 
@@ -47,7 +48,8 @@ git push --follow-tags
 
 The tag starts `.github/workflows/release.yml`, which runs the tests and publishes a GitHub release
 with the built page attached as `infinite-card.html`.
-It then uploads that page to https://www.infinite-card.de over SFTP (`deploy/deploy.sh`).
+It then uploads that page to https://www.infinite-card.de over SFTP (`deploy/deploy.sh`), together with
+the imprint and the privacy declaration.
 Its notes come from `CHANGELOG.md`, which `cliff.toml` generates from the commit messages. These follow
 [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/); the changelog follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
@@ -81,6 +83,8 @@ The upload needs an environment named `website` on GitHub, under Settings → En
 - Variable `SFTP_USERNAME`: not a secret, because it is part of the website's address, which GitHub
   would then hide
 - Variable `SFTP_DIR`: the folder on the server that holds the website's `index.html`
+- Variables `LEGAL_NAME`, `LEGAL_STREET`, `LEGAL_POSTCODE`, `LEGAL_CITY` and `LEGAL_EMAIL`: the details
+  for the imprint and the privacy declaration
 - Deployment branches and tags: branch `main` (for starting the workflow by hand) and tags `v*`
 
 Don't add the password as a repository secret: every workflow could use it, while environment
@@ -90,6 +94,23 @@ secrets are only available to the deploy job.
 stops until the file is updated.
 
 To put a version online again, e.g. to undo a release, start the Release workflow by hand with its tag.
+
+### Imprint and privacy declaration
+
+`legal/imprint.html` and `legal/privacy.html` hold only the texts, in German, starting with an `<h1>`.
+`deploy/legal.mjs` puts them into `legal/template.html` and replaces `{{LEGAL_NAME}}` and the other
+placeholders with the variables above. If one is missing, nothing is uploaded. To look at the pages locally:
+
+```sh
+LEGAL_NAME=Name LEGAL_STREET=Street LEGAL_POSTCODE=12345 LEGAL_CITY=City LEGAL_EMAIL=me@example.org \
+  node deploy/legal.mjs dist
+```
+
+To publish a changed text or variable without a new version, push it to `main` and start the Release
+workflow by hand on `main` with the current tag.
+
+If you host your own copy, replace both texts with your own, and set your domain as `WEBSITE` in
+`src/main.ts` (the footer shows the links only there), in `deploy/deploy.sh` and in `release.yml`.
 
 ## License
 

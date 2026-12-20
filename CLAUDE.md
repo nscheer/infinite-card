@@ -33,6 +33,10 @@ Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `typ
 - If the spec and the code disagree, or the spec contradicts itself, point it out and ask
   which is right instead of guessing.
 
+## Keep the privacy declaration correct
+
+- When a change stores or sends data in a new way, check whether `legal/privacy.html` still fits.
+
 ## Keep TODO.md up to date
 
 `TODO.md` lists planned features and known issues.

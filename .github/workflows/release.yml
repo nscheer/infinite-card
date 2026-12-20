@@ -1,8 +1,9 @@
 name: Release
 
 # For every version tag: publishes a GitHub release with the notes from CHANGELOG.md and the
-# built page, then uploads the page to the website. Started by hand for an existing release,
-# it replaces the attached page and puts that version online.
+# built page, then uploads the page to the website, together with the imprint and the privacy
+# declaration. Started by hand for an existing release, it replaces the attached page and puts
+# that version online, with the legal texts of the branch it is started on.
 on:
   push:
     tags: ['v*']
@@ -71,12 +72,22 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Get the page attached to the release
-        run: gh release download "$TAG" --pattern infinite-card.html --dir "$RUNNER_TEMP"
+        run: |
+          mkdir "$RUNNER_TEMP/site"
+          gh release download "$TAG" --pattern infinite-card.html --output "$RUNNER_TEMP/site/index.html"
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
           GH_TOKEN: ${{ github.token }}
-      - name: Upload it to the website
-        run: deploy/deploy.sh "$RUNNER_TEMP/infinite-card.html"
+      - name: Build the imprint and the privacy declaration
+        run: node deploy/legal.mjs "$RUNNER_TEMP/site"
+        env:
+          LEGAL_NAME: ${{ vars.LEGAL_NAME }}
+          LEGAL_STREET: ${{ vars.LEGAL_STREET }}
+          LEGAL_POSTCODE: ${{ vars.LEGAL_POSTCODE }}
+          LEGAL_CITY: ${{ vars.LEGAL_CITY }}
+          LEGAL_EMAIL: ${{ vars.LEGAL_EMAIL }}
+      - name: Upload the pages to the website
+        run: deploy/deploy.sh "$RUNNER_TEMP/site"
         env:
           SFTP_USERNAME: ${{ vars.SFTP_USERNAME }}
           SFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Uploads a built page to the website as index.html over SFTP, then checks the live page.
-# Usage: deploy.sh <file>. Needs SFTP_USERNAME, SFTP_PASSWORD and SFTP_DIR.
+# Uploads the pages (*.html) in a folder to the website over SFTP, then checks the live pages.
+# Usage: deploy.sh <folder>, which must hold index.html. Needs SFTP_USERNAME, SFTP_PASSWORD and SFTP_DIR.
 set -euo pipefail
 
-file=$1
+folder=$1
 : "${SFTP_USERNAME:?variable SFTP_USERNAME is not set}"
 : "${SFTP_PASSWORD:?secret SFTP_PASSWORD is not set}"
 : "${SFTP_DIR:?variable SFTP_DIR is not set}"
@@ -15,7 +15,16 @@ known_hosts=${KNOWN_HOSTS:-$(dirname "$0")/known_hosts}
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-cp "$file" "$tmp/page.html"
+mkdir "$tmp/pages" "$tmp/live"
+cp "$folder"/*.html "$tmp/pages/"
+test -f "$tmp/pages/index.html"
+# index.html goes online last, so it never links to a page that is not there yet.
+pages=()
+for page in "$tmp"/pages/*.html; do
+  name=$(basename "$page")
+  [ "$name" = index.html ] || pages+=("$name")
+done
+pages+=(index.html)
 
 # ssh asks this helper for the password, so it never appears in a command line.
 export SFTP_PASSWORD
@@ -31,31 +40,42 @@ run_sftp() { # reads sftp commands from stdin; the first failing one ends the ru
 
 # The folder must already hold the website, so a wrong SFTP_DIR changes nothing.
 # Upload under another name first, so visitors never get a half-written page.
-run_sftp <<CMD
-cd "$SFTP_DIR"
-ls index.html
-put "$tmp/page.html" index.html.new
-CMD
+{
+  echo "cd \"$SFTP_DIR\""
+  echo "ls index.html"
+  for name in "${pages[@]}"; do echo "put \"$tmp/pages/$name\" $name.new"; done
+} | run_sftp
 
-if ! run_sftp <<CMD
+for name in "${pages[@]}"; do
+  if ! run_sftp <<CMD
 cd "$SFTP_DIR"
-rename index.html.new index.html
+rename $name.new $name
 CMD
-then
-  echo "The server does not replace files by renaming; overwriting index.html directly."
-  run_sftp <<CMD
+  then
+    echo "The server does not replace files by renaming; overwriting $name directly."
+    run_sftp <<CMD
 cd "$SFTP_DIR"
-put "$tmp/page.html" index.html
--rm index.html.new
+put "$tmp/pages/$name" $name
+-rm $name.new
 CMD
-fi
-
-for _ in 1 2 3 4 5 6; do
-  if curl -fsS --max-time 20 "$url?check=$(date +%s)" -o "$tmp/live.html" && cmp -s "$tmp/page.html" "$tmp/live.html"; then
-    echo "Live at $url"
-    exit 0
   fi
-  sleep "${RETRY_DELAY:-5}"
 done
-echo "Uploaded, but $url does not show the new page." >&2
-exit 1
+
+# The start page is checked at the address visitors use.
+is_live() { # name
+  local path=$1
+  [ "$path" = index.html ] && path=
+  curl -fsS --max-time 20 "$url$path?check=$(date +%s)" -o "$tmp/live/$1" && cmp -s "$tmp/pages/$1" "$tmp/live/$1"
+}
+for name in "${pages[@]}"; do
+  for attempt in 1 2 3 4 5 6; do
+    if is_live "$name"; then
+      echo "Live: $name"
+      continue 2
+    fi
+    [ "$attempt" = 6 ] || sleep "${RETRY_DELAY:-5}"
+  done
+  echo "Uploaded, but $url does not show the new $name." >&2
+  exit 1
+done
+echo "Live at $url"

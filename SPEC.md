@@ -147,6 +147,10 @@ The animation does not start by itself: at first, it shows a still picture of th
 A button in the upper right, next to the language, switches between light and dark mode. By default, the page follows the setting of the device, also when that changes while the page is open. A choice that differs from the device is saved in the browser and restored on the next visit; switching back follows the device again.
 The previews stay white in dark mode, because they show the printed paper. The PDF does not depend on the mode.
 
+## Imprint and privacy declaration
+The website has an imprint (`imprint.html`) and a privacy declaration (`privacy.html`), both in German only, as pages of their own. The footer links to them, in a new tab so that the chosen images are not lost. The links appear only on infinite-card.de: a downloaded page or someone else's copy must not point to this imprint.
+Both pages follow the light or dark mode of the app. Name, address and email address are not part of the repository; they are filled in during deployment.
+
 ## Tech Stack
 The app should run in the browser only, without a backend. All processing has to be done on the client:
 - image upload, by file or by pasting from the clipboard

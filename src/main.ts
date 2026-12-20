@@ -544,6 +544,11 @@ window.addEventListener('drop', (e) => e.preventDefault());
 
 setLang(getLang());
 
+// The imprint and the privacy declaration exist only on the website, not next to a downloaded
+// page or on a copy hosted by someone else.
+const WEBSITE = 'infinite-card.de';
+$('#legal-links').hidden = location.hostname !== WEBSITE && location.hostname !== `www.${WEBSITE}`;
+
 // The version links to its release notes.
 const versionLink = document.createElement('a');
 versionLink.href = `https://github.com/nscheer/infinite-card/releases/tag/v${__VERSION__}`;

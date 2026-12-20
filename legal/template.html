@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{PAGE_TITLE}} – Unendliche Grußkarte</title>
+    <script>
+      // Same light or dark mode as the app, see src/theme.ts.
+      (() => {
+        let theme = null;
+        try {
+          theme = localStorage.getItem('infinite-card.theme');
+        } catch {}
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+    <style>
+      :root {
+        --bg: #f6f4f0;
+        --card: #ffffff;
+        --text: #222;
+        --border: #ddd8cf;
+        --link: #2f6fb0;
+        color-scheme: light;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        color: var(--text);
+        background: var(--bg);
+        line-height: 1.55;
+      }
+      :root[data-theme='dark'] {
+        --bg: #1a1917;
+        --card: #262421;
+        --text: #ece8e1;
+        --border: #45413b;
+        --link: #8dbbe8;
+        color-scheme: dark;
+      }
+      /* Without a saved choice, also without JavaScript. */
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) {
+          --bg: #1a1917;
+          --card: #262421;
+          --text: #ece8e1;
+          --border: #45413b;
+          --link: #8dbbe8;
+          color-scheme: dark;
+        }
+      }
+      body {
+        box-sizing: border-box;
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 24px 20px 40px;
+      }
+      main {
+        margin-top: 14px;
+        padding: 18px 20px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow-wrap: break-word;
+      }
+      h1 {
+        margin: 0 0 12px;
+        font-size: 1.6rem;
+        hyphens: auto;
+      }
+      h2 {
+        margin: 28px 0 6px;
+        font-size: 1.2rem;
+      }
+      h3 {
+        margin: 20px 0 4px;
+        font-size: 1rem;
+      }
+      p {
+        margin: 0 0 12px;
+      }
+      ul {
+        padding-left: 1.3em;
+      }
+      li {
+        margin-bottom: 4px;
+      }
+      a {
+        color: var(--link);
+      }
+      .seal {
+        margin-top: 28px;
+        font-size: 0.85rem;
+      }
+    </style>
+  </head>
+  <body>
+    <nav><a href="./">← Zur Grußkarte</a></nav>
+    <main>
+{{PAGE_CONTENT}}
+    </main>
+  </body>
+</html>
