@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "preview:site": "tsc --noEmit && vite build --mode site --outDir dist-site && node --env-file=legal/sample.env deploy/legal.mjs dist-site && vite preview --mode site --outDir dist-site --port 4174 --strictPort",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "preversion": "npm run build && npm test && npm run test:e2e",

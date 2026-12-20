@@ -545,9 +545,10 @@ window.addEventListener('drop', (e) => e.preventDefault());
 setLang(getLang());
 
 // The imprint and the privacy declaration exist only on the website, not next to a downloaded
-// page or on a copy hosted by someone else.
+// page or on a copy hosted by someone else. `npm run preview:site` builds in the mode "site".
 const WEBSITE = 'infinite-card.de';
-$('#legal-links').hidden = location.hostname !== WEBSITE && location.hostname !== `www.${WEBSITE}`;
+$('#legal-links').hidden =
+  import.meta.env.MODE !== 'site' && location.hostname !== WEBSITE && location.hostname !== `www.${WEBSITE}`;
 
 // The version links to its release notes.
 const versionLink = document.createElement('a');

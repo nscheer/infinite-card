@@ -7,6 +7,7 @@ infinitely foldable greeting card. See [SPEC.md](SPEC.md) for the card layout an
 npm install
 npm run dev        # development server
 npm run build      # self-contained single file: dist/index.html
+npm run preview:site  # the whole website at http://localhost:4174, with imprint and privacy declaration
 npm test           # unit tests (layout, PDF)
 npm run test:e2e   # browser test: upload, crop, swap, download, check PDF cell colours
 ```
@@ -99,12 +100,10 @@ To put a version online again, e.g. to undo a release, start the Release workflo
 
 `legal/imprint.html` and `legal/privacy.html` hold only the texts, in German, starting with an `<h1>`.
 `deploy/legal.mjs` puts them into `legal/template.html` and replaces `{{LEGAL_NAME}}` and the other
-placeholders with the variables above. If one is missing, nothing is uploaded. To look at the pages locally:
+placeholders with the variables above. If one is missing, nothing is uploaded.
 
-```sh
-LEGAL_NAME=Name LEGAL_STREET=Street LEGAL_POSTCODE=12345 LEGAL_CITY=City LEGAL_EMAIL=me@example.org \
-  node deploy/legal.mjs dist
-```
+`npm run preview:site` shows the whole website locally, with the footer links and the made-up details
+from `legal/sample.env`.
 
 To publish a changed text or variable without a new version, push it to `main` and start the Release
 workflow by hand on `main` with the current tag.
