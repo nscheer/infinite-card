@@ -979,6 +979,11 @@ test('links to the imprint and the privacy declaration on the website only', asy
     return route.fulfill({ path: name ? `${folder}/${name}` : 'dist/index.html', contentType: 'text/html' });
   });
   await page.goto('https://www.infinite-card.de/');
+  const links = page.locator('#legal-links a');
+  await expect(links).toHaveText(['Impressum', 'Datenschutz']);
+  await page.locator('[data-lang=en]').click();
+  await expect(links).toHaveText(['Imprint', 'Privacy']);
+  await page.locator('[data-lang=de]').click();
   for (const [link, heading] of [
     ['Impressum', 'Impressum'],
     ['Datenschutz', 'Datenschutzerklärung'],

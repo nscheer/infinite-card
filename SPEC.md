@@ -148,7 +148,7 @@ A button in the upper right, next to the language, switches between light and da
 The previews stay white in dark mode, because they show the printed paper. The PDF does not depend on the mode.
 
 ## Imprint and privacy declaration
-The website has an imprint (`imprint.html`) and a privacy declaration (`privacy.html`), both in German only, as pages of their own. The footer links to them, in a new tab so that the chosen images are not lost. The links appear only on infinite-card.de: a downloaded page or someone else's copy must not point to this imprint.
+The website has an imprint (`imprint.html`) and a privacy declaration (`privacy.html`), both in German only, as pages of their own. The footer links to them in the chosen language ("Impressum" and "Datenschutz", or "Imprint" and "Privacy"), in a new tab so that the chosen images are not lost. The links appear only on infinite-card.de: a downloaded page or someone else's copy must not point to this imprint.
 Both pages follow the light or dark mode of the app. Name, address and email address are not part of the repository; they are filled in during deployment.
 
 ## Tech Stack
